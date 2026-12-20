@@ -123,7 +123,7 @@ mpei-wallpaper/
 
 An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets - designed for Windows, Android, web browsers, and Wallpaper Engine.
 
-| Daytime (Summer) | Nighttime (Winter & Illumination) |
+| Daytime (Summer) | Nighttime (Winter) |
 | :---: | :---: |
 | ![MPEI Daytime](docs/day.png) | ![MPEI Nighttime](docs/night.png) |
 
