@@ -1,4 +1,4 @@
-# MPEI — Live Wallpaper | МЭИ — Живые обои
+# MPEI - Live Wallpaper | МЭИ - Живые обои
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla_ES6+-f7df1e?logo=javascript&logoColor=black)
 ![Audio](https://img.shields.io/badge/Audio-YM2612_%2B_SN76489-8f1414)
@@ -26,7 +26,7 @@
 | ![МЭИ днём](docs/day.png) | ![МЭИ ночью](docs/night.png) |
 -->
 
-Весь визуал и звук создаются **на 100% процедурно в коде** — в проекте нет ни одного стороннего аудиофайла, текстуры или спрайт-листа. Графика отрисовывается попиксельно на HTML5 Canvas, а 14 музыкальных треков и звуковые эффекты синтезируются в реальном времени через эмуляцию двух звуковых чипов приставки **Sega Mega Drive (Genesis)**.
+Весь визуал и звук создаются **на 100% процедурно в коде** - в проекте нет ни одного стороннего аудиофайла, текстуры или спрайт-листа. Графика отрисовывается попиксельно на HTML5 Canvas, а 14 музыкальных треков и звуковые эффекты синтезируются в реальном времени через эмуляцию двух звуковых чипов приставки **Sega Mega Drive (Genesis)**.
 
 ### Возможности живых обоев
 
@@ -110,10 +110,10 @@ mpei-wallpaper/
 
 > *Проект создан представителем третьего поколения семьи выпускников МЭИ как признание в любви и благодарность родному институту. Отдельное спасибо близким за идеи и помощь в тестировании.*
 
-Идея, арт-дирекшн, режиссура сцен и отбор материалов — **Alnijen**.  
+Идея, арт-дирекшн, режиссура сцен и отбор материалов - **Alnijen**.  
 Разработано с применением ИИ (написание кода, процедурная отрисовка пиксель-арта и синтез звука YM2612/SN76489).
 
-© 2026 **Alnijen**. Распространяется по лицензии **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ru)** — разрешено бесплатное скачивание, распространение и создание некоммерческих модов при условии указания автора оригинала, описания внесённых изменений и сохранения этой же лицензии.
+© 2026 **Alnijen**. Распространяется по лицензии **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ru)** - разрешено бесплатное скачивание, распространение и создание некоммерческих модов при условии указания автора оригинала, описания внесённых изменений и сохранения этой же лицензии.
 
 ---
 
@@ -124,9 +124,9 @@ mpei-wallpaper/
 > 🌐 **Live Web Demo (no install required):** [alnijen.github.io/mpei-wallpaper/www/](https://alnijen.github.io/mpei-wallpaper/www/)  
 > *(Click or tap the red digital clock above the entrance to open the atmosphere settings and 16-bit FM player).*
 
-An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets — designed for Windows, Android, web browsers, and Wallpaper Engine.
+An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets - designed for Windows, Android, web browsers, and Wallpaper Engine.
 
-Every visual and sound in the project is **100% procedurally generated in code** — there are zero external audio files, textures, or sprite sheets. Graphics are rendered pixel-by-pixel on an HTML5 Canvas, while 14 built-in music tracks and sound effects are synthesized in real time through an emulation of the two sound chips from the **Sega Mega Drive (Genesis)**.
+Every visual and sound in the project is **100% procedurally generated in code** - there are zero external audio files, textures, or sprite sheets. Graphics are rendered pixel-by-pixel on an HTML5 Canvas, while 14 built-in music tracks and sound effects are synthesized in real time through an emulation of the two sound chips from the **Sega Mega Drive (Genesis)**.
 
 ### Live Wallpaper Features
 
@@ -213,4 +213,4 @@ mpei-wallpaper/
 Concept, art direction, scene direction, and curation by **Alnijen**.  
 Developed with AI assistance (code implementation, procedural pixel-art rendering, and YM2612/SN76489 audio synthesis).
 
-© 2026 **Alnijen**. Distributed under the **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)** license — free to download, share, and create non-commercial mods, provided you credit the original author, document your changes, and keep the same license.
+© 2026 **Alnijen**. Distributed under the **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)** license - free to download, share, and create non-commercial mods, provided you credit the original author, document your changes, and keep the same license.
