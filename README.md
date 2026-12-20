@@ -19,12 +19,9 @@
 
 Интерактивная пиксельная панорама главного учебного корпуса **НИУ «МЭИ»** (Красноказарменная ул., 17) и прилегающих улиц в формате живых обоев для ПК, смартфонов, браузера и Wallpaper Engine.
 
-<!-- Чтобы добавить скриншоты: сохраните 2 картинки в папку docs/ (например, day.png и night.png) и раскомментируйте строки ниже -->
-<!--
 | День (лето) | Ночь (зима и подсветка) |
 | :---: | :---: |
 | ![МЭИ днём](docs/day.png) | ![МЭИ ночью](docs/night.png) |
--->
 
 Весь визуал и звук создаются **на 100% процедурно в коде** - в проекте нет ни одного стороннего аудиофайла, текстуры или спрайт-листа. Графика отрисовывается попиксельно на HTML5 Canvas, а 14 музыкальных треков и звуковые эффекты синтезируются в реальном времени через эмуляцию двух звуковых чипов приставки **Sega Mega Drive (Genesis)**.
 
@@ -125,6 +122,10 @@ mpei-wallpaper/
 > *(Click or tap the red digital clock above the entrance to open the atmosphere settings and 16-bit FM player).*
 
 An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets - designed for Windows, Android, web browsers, and Wallpaper Engine.
+
+| Daytime (Summer) | Nighttime (Winter & Illumination) |
+| :---: | :---: |
+| ![MPEI Daytime](docs/day.png) | ![MPEI Nighttime](docs/night.png) |
 
 Every visual and sound in the project is **100% procedurally generated in code** - there are zero external audio files, textures, or sprite sheets. Graphics are rendered pixel-by-pixel on an HTML5 Canvas, while 14 built-in music tracks and sound effects are synthesized in real time through an emulation of the two sound chips from the **Sega Mega Drive (Genesis)**.
 
