@@ -1,0 +1,216 @@
+# MPEI — Live Wallpaper | МЭИ — Живые обои
+
+![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla_ES6+-f7df1e?logo=javascript&logoColor=black)
+![Audio](https://img.shields.io/badge/Audio-YM2612_%2B_SN76489-8f1414)
+![Platforms](https://img.shields.io/badge/Platforms-Windows_%7C_Android_%7C_Web_%7C_Wallpaper_Engine-236bc0)
+![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-2b2720)
+![AI Assisted](https://img.shields.io/badge/AI-Assisted_Code-575247)
+
+**[🇷🇺 Русский](#russian) · [🇬🇧 English](#english) · [▶ Открыть в браузере (Live Demo)](https://alnijen.github.io/mpei-wallpaper/www/)**
+
+---
+
+<a id="russian"></a>
+
+## 🇷🇺 Русский
+
+> 🌐 **Онлайн-версия (без установки):** [alnijen.github.io/mpei-wallpaper/www/](https://alnijen.github.io/mpei-wallpaper/www/)  
+> *(Нажмите на красные электронные часы над входом, чтобы открыть меню параметров атмосферы и FM-плеер).*
+
+Интерактивная пиксельная панорама главного учебного корпуса **НИУ «МЭИ»** (Красноказарменная ул., 17) и прилегающих улиц в формате живых обоев для ПК, смартфонов, браузера и Wallpaper Engine.
+
+<!-- Чтобы добавить скриншоты: сохраните 2 картинки в папку docs/ (например, day.png и night.png) и раскомментируйте строки ниже -->
+<!--
+| День (лето) | Ночь (зима и подсветка) |
+| :---: | :---: |
+| ![МЭИ днём](docs/day.png) | ![МЭИ ночью](docs/night.png) |
+-->
+
+Весь визуал и звук создаются **на 100% процедурно в коде** — в проекте нет ни одного стороннего аудиофайла, текстуры или спрайт-листа. Графика отрисовывается попиксельно на HTML5 Canvas, а 14 музыкальных треков и звуковые эффекты синтезируются в реальном времени через эмуляцию двух звуковых чипов приставки **Sega Mega Drive (Genesis)**.
+
+### Возможности живых обоев
+
+Меню настроек открывается кликом (или тапом) по красным электронным часам над главным входом МЭИ:
+- **Архитектура и окружение:** главный корпус МЭИ с полными боковыми крыльями и угловыми павильонами, перспектива Энергетического проезда и улицы Лапина, соседние здания, силуэты в окнах аудиторий и новогодняя ёлка зимой.
+- **Времена года, погода и сутки:** лето, золотая осень с ковром листвы, зима со светящимися гирляндами на деревьях и цветущая весна; дождь, снегопад, дневные тени и ночная архитектурная подсветка фасада.
+- **Реалистичная синхронизация:** автоматическое переключение сезона и времени суток по календарю и часам устройства, а также реальное время `ЧЧ:ММ:СС` на табло МЭИ.
+- **Живой городской трафик:** двухполосное движение по Красноказарменной улице (автомобили, такси, спецтранспорт, мотоциклы, электробусы), трамваи с остановкой, сквозное движение по боковым проездам и дальней улице, работающий пешеходный светофор.
+- **Гибкая настройка экрана и плотности:** конкретные форматы (`АВТО`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), отдельный ползунок **масштаба (`75%–140%`)** внутри выбранного разрешения, ползунки количества прохожих, курящих компаний, автопотока, велосипедистов и самокатчиков + фильтр **CRT-сканлайнов**.
+- **Встроенный 16-битный плеер:** 14 процедурных FM-треков с плавной регулировкой громкости (`0%–100%`).
+- **Секреты и пасхалки:** скрытые интерактивные детали и сценки кампуса, которые можно обнаружить прямо на площади.
+
+### Звуковая архитектура Sega Mega Drive
+
+Весь звук в проекте генерируется движком `MegaDriveFMAudio` на базе Web Audio API по схеме классической 16-битной консоли:
+- **Yamaha YM2612 (OPN2):** синусоидальные FM-операторы с каскадными алгоритмами, множителями `MUL`, расстройкой `DT1`, нелинейной ступенькой 9-битного ЦАП (*ladder effect*), НЧ-фильтром ~13.5 кГц и монофоническим **Каналом 6 (8-bit PCM DAC, 16 кГц)** с вытеснением семплов для ударных и эффектов.
+- **Texas Instruments SN76489 (PSG):** 3 канала меандра 50% (`square`) с дискретной 4-битной огибающей громкости (шаги по `-2 дБ`) для арпеджио и аккордов, плюс 16-битный сдвиговый регистр шума (**LFSR**) в режимах белого и периодического шума для хэтов и перкуссии.
+
+### Управление
+
+| Действие | Клавиша / Жест |
+| :--- | :--- |
+| **Открыть настройки атмосферы** | Клик / тап по красным часам МЭИ |
+| **Закрыть настройки** | `Esc`, кнопка «СКРЫТЬ» или клик вне меню |
+| **Смена сезона / суток / погоды** | Горячие клавиши `T` / `N` / `R` |
+| **CRT-фильтр / формат экрана** | Горячие клавиши `C` / `F` |
+| **Полный экран (в ПК-версии)** | `F11` |
+
+### Архитектура проекта
+
+Код написан на чистом JavaScript без внешних библиотек и ES-сборщиков, поэтому папка `www/` одинаково работает при открытии `www/index.html` двойным кликом, в Wallpaper Engine, Electron и Capacitor:
+
+```text
+mpei-wallpaper/
+├── www/
+│   ├── index.html              # Разметка холста и меню параметров атмосферы
+│   ├── manifest.webmanifest    # Манифест веб-приложения (iOS / Android PWA)
+│   ├── sw.js                   # Service Worker для работы без интернета
+│   ├── project.json            # Описание проекта для импорта в Wallpaper Engine
+│   ├── css/style.css           # Стили бумажного бланка настроек и CRT-сканлайнов
+│   ├── icons/                  # Пиксельные иконки корпуса МЭИ (.ico / .png)
+│   └── js/
+│       ├── constants.js        # Координаты фасада, форматы экрана, шрифт и частицы
+│       ├── audio-engine.js     # Синтезатор YM2612 + SN76489 и звуковые эффекты
+│       ├── tracks.js           # 14 музыкальных треков (по 256 шагов)
+│       ├── scene-core.js       # Состояние мира, адаптивный экран, масштаб и трафик
+│       ├── scene-render.js     # Отрисовка архитектуры МЭИ, улиц, погоды и транспорта
+│       ├── scene-crowd.js      # Прохожие, райдеры, курящие компании и пасхалки
+│       └── main.js             # Цикл обновления и интеграция с Android / PWA
+├── electron-main.js            # Главное окно приложения для ПК (Electron)
+├── capacitor.config.json       # Конфигурация сборки под Android (Capacitor)
+├── scripts/build-single.js     # Скрипт склейки всех модулей в один .html-файл
+└── package.json
+```
+
+### Запуск и сборка под разные платформы
+
+- **Быстрый запуск на ПК и телефонах Android / iOS (без установки):** скачайте `mpei-single.html` в разделе **Releases** (или откройте `www/index.html`) в любом браузере на компьютере или смартфоне. При открытии по веб-ссылке приложение можно установить иконкой на главный экран через меню браузера *«Добавить на гл. экран»* (работает офлайн в полноэкранном режиме). Импорт живых обоев на рабочий стол ПК (и передача в мобильное приложение **Wallpaper Engine** на Android) доступен через файл `www/project.json`.
+- **Установка пакетов для сборки** (требуется [Node.js LTS](https://nodejs.org/)):
+  ```bash
+  npm install
+  ```
+- **Приложение для Windows (Electron):**
+  ```bash
+  npm start            # Тестовый запуск в отдельном десктопном окне
+  npm run build:win    # Сборка MPEI-Portable.exe и MPEI-Setup.exe в папку dist/
+  ```
+  *(При первой сборке на Windows запустите терминал от имени администратора или включите «Режим разработчика» в параметрах системы для распаковки кэша `electron-builder`).*
+- **Приложение для Android (Capacitor + Android Studio):**
+  ```bash
+  npm run cap:add:android
+  npm run cap:sync
+  npm run cap:open:android
+  ```
+- **Склейка в единый автономный HTML-файл:**
+  ```bash
+  npm run bundle:single   # Результат: dist/mpei-single.html
+  ```
+
+### Автор, использование ИИ и лицензия
+
+> *Проект создан представителем третьего поколения семьи выпускников МЭИ как признание в любви и благодарность родному институту. Отдельное спасибо близким за идеи и помощь в тестировании.*
+
+Идея, арт-дирекшн, режиссура сцен и отбор материалов — **Alnijen**.  
+Разработано с применением ИИ (написание кода, процедурная отрисовка пиксель-арта и синтез звука YM2612/SN76489).
+
+© 2026 **Alnijen**. Распространяется по лицензии **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ru)** — разрешено бесплатное скачивание, распространение и создание некоммерческих модов при условии указания автора оригинала, описания внесённых изменений и сохранения этой же лицензии.
+
+---
+
+<a id="english"></a>
+
+## 🇬🇧 English
+
+> 🌐 **Live Web Demo (no install required):** [alnijen.github.io/mpei-wallpaper/www/](https://alnijen.github.io/mpei-wallpaper/www/)  
+> *(Click or tap the red digital clock above the entrance to open the atmosphere settings and 16-bit FM player).*
+
+An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets — designed for Windows, Android, web browsers, and Wallpaper Engine.
+
+Every visual and sound in the project is **100% procedurally generated in code** — there are zero external audio files, textures, or sprite sheets. Graphics are rendered pixel-by-pixel on an HTML5 Canvas, while 14 built-in music tracks and sound effects are synthesized in real time through an emulation of the two sound chips from the **Sega Mega Drive (Genesis)**.
+
+### Live Wallpaper Features
+
+Open the atmosphere settings menu by clicking or tapping the red digital clock above the main entrance:
+- **Architecture & Surroundings:** the full MPEI main building with extended side wings and corner pavilions, 1-point perspective of Energetichesky Proezd and Lapina Street, neighboring Moscow buildings, auditorium window silhouettes, and a festive New Year tree in winter.
+- **Seasons, Weather & Time of Day:** summer, golden autumn with leaf-strewn lawns, winter with glowing fairy-light trees, and blooming spring; rain, snowfall, daytime shadows, and nighttime architectural facade illumination.
+- **Realistic Synchronization:** automatic switching of seasons and time of day based on your device's calendar and clock, plus real-time `HH:MM:SS` on the MPEI digital display.
+- **Living City Traffic:** multi-lane two-way traffic on Krasnokazarmennaya Street (cars, taxis, emergency vehicles, motorcycles, electric buses), trams with stops, side-street turns and distant two-way traffic, and a working pedestrian crosswalk signal.
+- **Flexible Display & Density:** preset aspect ratios (`AUTO`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), an independent **camera zoom slider (`75%–140%`)** within any aspect ratio, sliders for pedestrians, smoking groups, car traffic, cyclists, and e-scooters, plus a **CRT scanlines** filter.
+- **Built-in 16-bit Player:** 14 procedural FM chiptune tracks with smooth music volume control (`0%–100%`).
+- **Secrets & Easter Eggs:** hidden interactive details and campus scenes waiting to be discovered right on the plaza.
+
+### Sega Mega Drive Audio Architecture
+
+All audio in the project is generated by the `MegaDriveFMAudio` engine via the Web Audio API, following the classic 16-bit console layout:
+- **Yamaha YM2612 (OPN2):** sine-wave FM operators with cascade algorithms, `MUL` multipliers, `DT1` detuning, non-linear 9-bit DAC quantization (*ladder effect*), a ~13.5 kHz low-pass filter, and monophonic **Channel 6 (8-bit PCM DAC, 16 kHz)** with sample preemption for drums and effects.
+- **Texas Instruments SN76489 (PSG):** 3× 50% duty-cycle square-wave channels (`square`) with discrete 4-bit volume envelopes (`-2 dB` steps) for arpeggios and chords, plus a 16-bit Linear Feedback Shift Register (**LFSR**) in white and periodic noise modes for hi-hats and percussion.
+
+### Controls
+
+| Action | Key / Gesture |
+| :--- | :--- |
+| **Open Atmosphere Settings** | Click / tap the red MPEI clock |
+| **Close Settings** | `Esc`, "HIDE" button, or click outside |
+| **Cycle Season / Time / Weather** | Hotkeys `T` / `N` / `R` |
+| **CRT Filter / Aspect Ratio** | Hotkeys `C` / `F` |
+| **Fullscreen (Desktop Version)** | `F11` |
+
+### Project Structure
+
+The code is written in pure Vanilla JavaScript without external libraries or ES bundlers, so the `www/` folder works identically when opening `www/index.html` by double-clicking, or inside Wallpaper Engine, Electron, and Capacitor:
+
+```text
+mpei-wallpaper/
+├── www/
+│   ├── index.html              # Canvas stage & paper settings sheet markup
+│   ├── manifest.webmanifest    # Web App Manifest (iOS / Android PWA)
+│   ├── sw.js                   # Service Worker for offline mode
+│   ├── project.json            # Project config for Wallpaper Engine import
+│   ├── css/style.css           # Aged-paper settings styles & CRT scanlines
+│   ├── icons/                  # Pixel-art MPEI building icons (.ico / .png)
+│   └── js/
+│       ├── constants.js        # Facade coordinates, aspect presets, font & particles
+│       ├── audio-engine.js     # YM2612 + SN76489 synthesizer & sound effects
+│       ├── tracks.js           # 14 music tracks (256 steps each)
+│       ├── scene-core.js       # World state, adaptive screen, zoom & traffic
+│       ├── scene-render.js     # MPEI architecture, side streets, weather & vehicles
+│       ├── scene-crowd.js      # Pedestrians, riders, smoking groups & easter eggs
+│       └── main.js             # Main loop & Android / PWA integration
+├── electron-main.js            # Desktop application main window (Electron)
+├── capacitor.config.json       # Android build configuration (Capacitor)
+├── scripts/build-single.js     # Script to bundle all modules into a single .html
+└── package.json
+```
+
+### Running & Building for Platforms
+
+- **Quick Start on PC & Android / iOS Phones (No Installation):** download `mpei-single.html` from **Releases** (or open `www/index.html`) in any desktop or mobile browser. When opened via web link, you can install it as an offline fullscreen app icon via the browser menu (*"Add to Home screen"*). For desktop live wallpapers (and syncing to the **Wallpaper Engine** Android companion app), import `www/project.json` into Wallpaper Engine.
+- **Install Build Packages** (requires [Node.js LTS](https://nodejs.org/)):
+  ```bash
+  npm install
+  ```
+- **Windows Application (Electron):**
+  ```bash
+  npm start            # Test run in a standalone desktop window
+  npm run build:win    # Build MPEI-Portable.exe and MPEI-Setup.exe into dist/
+  ```
+  *(On your first build on Windows, run the terminal as Administrator or enable "Developer Mode" in system settings so `electron-builder` can extract its cache).*
+- **Android Application (Capacitor + Android Studio):**
+  ```bash
+  npm run cap:add:android
+  npm run cap:sync
+  npm run cap:open:android
+  ```
+- **Bundle into a Standalone HTML File:**
+  ```bash
+  npm run bundle:single   # Output: dist/mpei-single.html
+  ```
+
+### Author, AI Disclosure & License
+
+> *This project was created by a third-generation member of a family of MPEI graduates as an expression of love and gratitude to the institute. Special thanks to those closest to me for their ideas and help with testing.*
+
+Concept, art direction, scene direction, and curation by **Alnijen**.  
+Developed with AI assistance (code implementation, procedural pixel-art rendering, and YM2612/SN76489 audio synthesis).
+
+© 2026 **Alnijen**. Distributed under the **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)** license — free to download, share, and create non-commercial mods, provided you credit the original author, document your changes, and keep the same license.
