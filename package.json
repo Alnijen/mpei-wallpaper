@@ -1,6 +1,6 @@
 {
   "name": "mpei-live-wallpaper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Главный корпус МЭИ — живые обои (YM2612 + SN76489)",
   "author": "Alnijen",
   "main": "electron-main.js",
