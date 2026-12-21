@@ -9,9 +9,11 @@ class MegaDriveFMAudio {
 
     this.musicEnabled = true;
     this.musicVolume = 1.0;
+    this.weVolumeScale = 1.0;
     this.sfxEnabled = true;
     this.isPlaying = false;
     this.isPaused = false;
+    this._wpPaused = false;
     this._hiddenSuspended = false;
 
     this.trackIndex = 0;
@@ -38,11 +40,13 @@ class MegaDriveFMAudio {
           }
         } else if (this._hiddenSuspended) {
           this._hiddenSuspended = false;
-          this.ctx.resume().then(() => {
-            if (this.ctx && this.isPlaying) {
-              this.nextTime = this.ctx.currentTime + 0.05;
-            }
-          }).catch(() => {});
+          if (!this._wpPaused) {
+            this.ctx.resume().then(() => {
+              if (this.ctx && this.isPlaying && !this._wpPaused) {
+                this.nextTime = this.ctx.currentTime + 0.05;
+              }
+            }).catch(() => {});
+          }
         }
       });
     }
@@ -234,7 +238,7 @@ class MegaDriveFMAudio {
         this.lastSfxNoiseGain = null;
         this.lastSfxNoiseTime = -1;
       }
-      if (this.ctx && this.ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden)) {
+      if (this.ctx && this.ctx.state === 'suspended' && !this._wpPaused && !(typeof document !== 'undefined' && document.hidden)) {
         this.ctx.resume();
       }
     } catch (e) {}
@@ -257,8 +261,10 @@ class MegaDriveFMAudio {
   }
 
   _getTargetMusicGain() {
-    if (!this.musicEnabled || this.isPaused || this.musicVolume <= 0) return 0.0001;
-    return Math.max(0.0001, 0.22 * this.musicVolume);
+    if (!this.musicEnabled || this.isPaused || this._wpPaused || this.musicVolume <= 0 || this.weVolumeScale <= 0) {
+      return 0.0001;
+    }
+    return Math.max(0.0001, 0.22 * this.musicVolume * this.weVolumeScale);
   }
 
   setMusicEnabled(v) {
@@ -274,6 +280,17 @@ class MegaDriveFMAudio {
   setMusicVolume(v) {
     const norm = Math.max(0, Math.min(1, Number(v)));
     this.musicVolume = Number.isFinite(norm) ? norm : 1.0;
+    if (this.ctx && this.musicGain) {
+      this.musicGain.gain.setTargetAtTime(
+        this._getTargetMusicGain(),
+        this.ctx.currentTime, 0.03
+      );
+    }
+  }
+
+  setWeVolumeScale(v) {
+    const norm = Math.max(0, Math.min(1, Number(v)));
+    this.weVolumeScale = Number.isFinite(norm) ? norm : 1.0;
     if (this.ctx && this.musicGain) {
       this.musicGain.gain.setTargetAtTime(
         this._getTargetMusicGain(),
@@ -299,6 +316,32 @@ class MegaDriveFMAudio {
         this._getTargetMusicGain(),
         this.ctx.currentTime, 0.05
       );
+    }
+  }
+
+  setWallpaperPaused(p) {
+    const paused = Boolean(p);
+    if (this._wpPaused === paused) return;
+    this._wpPaused = paused;
+    if (!this.ctx) return;
+    if (paused) {
+      if (this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.02);
+      }
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (!(typeof document !== 'undefined' && document.hidden)) {
+      this.ctx.resume().then(() => {
+        if (this.ctx && !this._wpPaused) {
+          if (this.isPlaying) {
+            this.nextTime = this.ctx.currentTime + 0.05;
+          }
+          if (this.musicGain) {
+            this.musicGain.gain.setTargetAtTime(this._getTargetMusicGain(), this.ctx.currentTime, 0.04);
+          }
+        }
+      }).catch(() => {});
     }
   }
 

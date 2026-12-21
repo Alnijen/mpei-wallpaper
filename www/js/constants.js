@@ -84,11 +84,19 @@ const WINTER_ELKA_BASE_Y = 276;
 // Оси второстепенных улиц на выходе к Красноказарменной и внешние газоны за ними
 const LEFT_SIDE_ROAD_CX = -89;
 const RIGHT_SIDE_ROAD_CX = 732;
+const BOT_SIDE_ROAD_CX = 26;   // 1-й Краснокурсантский пр-д: строго вертикально вниз под дальней половиной левого крыла МЭИ
+const BOT_ROAD_HALF_W = 22;    // Ширина 44px — две полноценные полосы по 22px (левая вниз, правая вверх)
 const SIDE_ROAD_PERSP_SHIFT = 12; // Честная 1-точечная перспектива: к горизонту (y = 245) улицы сходятся к центру (X = 320)
 function getSideRoadCenterX(side, y) {
   const depth = Math.max(0, Math.min(1, (288 - y) / 43));
   const shift = depth * SIDE_ROAD_PERSP_SHIFT;
   return side === 'left' ? (LEFT_SIDE_ROAD_CX + shift) : (RIGHT_SIDE_ROAD_CX - shift);
+}
+function getBotRoadGeom() {
+  return {
+    cx: BOT_SIDE_ROAD_CX,
+    halfW: BOT_ROAD_HALF_W
+  };
 }
 const OUTER_LEFT_LAWN_X2 = -102;
 const OUTER_RIGHT_LAWN_X1 = 746;
@@ -253,9 +261,11 @@ const TRACK_TITLES = [
 
 function bindRangeNumberPair(rangeEl, numEl, min, max, isFloat, onApply) {
   const commit = (raw, syncNum) => {
-    let val = isFloat ? parseFloat(raw) : parseInt(raw, 10);
+    const clean = String(raw).trim().replace(',', '.');
+    let val = isFloat ? parseFloat(clean) : parseInt(clean, 10);
     if (!Number.isFinite(val)) return;
     val = Math.max(min, Math.min(max, val));
+    if (isFloat) val = Math.round(val * 10) / 10;
     rangeEl.value = String(val);
     if (syncNum) numEl.value = String(val);
     onApply(val);

@@ -19,6 +19,7 @@
   <div class="wallpaper-stage">
     <div class="screen-frame">
       <canvas id="sceneCanvas" width="640" height="360"></canvas>
+      <div id="dimOverlay" class="dim-overlay"></div>
       <div id="crtOverlay" class="crt-scanlines"></div>
 
       <!-- Меню настроек атмосферы (вызывается кликом по часам МЭИ) -->
@@ -54,6 +55,20 @@
               <span class="track-label">МАСШТАБ (%):</span>
               <input type="range" id="zoomRange" class="paper-range" min="75" max="140" step="1" value="100">
               <input type="number" id="zoomInput" class="paper-num-input" min="75" max="140" step="1" value="100">
+            </div>
+
+            <!-- Отступ снизу (под панель задач) -->
+            <div class="slider-bar">
+              <span class="track-label">ОТСТУП СНИЗУ (%):</span>
+              <input type="range" id="bottomOffsetRange" class="paper-range" min="0" max="10" step="0.1" value="0">
+              <input type="number" id="bottomOffsetInput" class="paper-num-input" min="0" max="10" step="0.1" value="0">
+            </div>
+
+            <!-- Затемнение фона (для читаемости ярлыков рабочего стола) -->
+            <div class="slider-bar">
+              <span class="track-label">ЗАТЕМНЕНИЕ (%):</span>
+              <input type="range" id="dimRange" class="paper-range" min="0" max="80" step="1" value="0">
+              <input type="number" id="dimInput" class="paper-num-input" min="0" max="80" step="1" value="0">
             </div>
 
             <!-- 1. Время года -->

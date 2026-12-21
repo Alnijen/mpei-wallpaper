@@ -52,8 +52,8 @@ extendClass(MpeiDesktopWallpaper, class {
     const M = 8;
     const Y0 = 196;
     const cw = this.viewW + M * 2;
-    const ch = H - Y0;
-    const key = `${this.viewW}_${this.padX}_${this.season}_${this.isNight ? 1 : 0}_${this.isPrecip ? 1 : 0}`;
+    const ch = H + this.padBot - Y0;
+    const key = `${this.viewW}_${this.padX}_b${this.padBot}_${this.season}_${this.isNight ? 1 : 0}_${this.isPrecip ? 1 : 0}`;
     const layer = this._ensureOffscreenLayer('_plazaCache', cw, ch);
 
     if (layer.key !== key) {
@@ -117,6 +117,48 @@ extendClass(MpeiDesktopWallpaper, class {
     ctx.drawImage(layer.canvas, X0, Y0);
   }
 
+  _getSpriteCached(key, w, h, anchorX, anchorY, drawFn) {
+    const envKey = `${this.season}_${this.isNight ? 1 : 0}`;
+    if (this._spriteCacheEnv !== envKey) {
+      this._spriteCache = Object.create(null);
+      this._spriteCacheEnv = envKey;
+    }
+    let entry = this._spriteCache[key];
+    if (!entry) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const octx = canvas.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      drawFn(octx, anchorX, anchorY);
+      entry = { canvas, anchorX, anchorY };
+      this._spriteCache[key] = entry;
+    }
+    return entry;
+  }
+
+  _drawColumnsCached(ctx) {
+    const X0 = 212;
+    const Y0 = 104;
+    const cw = 218;
+    const ch = 110;
+    const key = `${this.isNight ? 1 : 0}`;
+    const layer = this._ensureOffscreenLayer('_columnsCache', cw, ch);
+    if (layer.key !== key) {
+      const octx = layer.ctx;
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+      octx.clearRect(0, 0, cw, ch);
+      octx.save();
+      octx.translate(-X0, -Y0);
+      for (const cx of COLUMN_XS) {
+        this._drawColumnPair(octx, cx);
+      }
+      octx.restore();
+      layer.key = key;
+    }
+    ctx.drawImage(layer.canvas, X0, Y0);
+  }
+
   render() {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -133,10 +175,7 @@ extendClass(MpeiDesktopWallpaper, class {
     this._drawDistantCars(ctx);
     this._drawWingWindows(ctx);
     this._drawPorticoWindowsAndSilhouettes(ctx);
-
-    for (const cx of COLUMN_XS) {
-      this._drawColumnPair(ctx, cx);
-    }
+    this._drawColumnsCached(ctx);
 
     this._drawPlazaStaticLayer(ctx);
     this._drawTerraceClock(ctx);
@@ -446,13 +485,19 @@ extendClass(MpeiDesktopWallpaper, class {
         }
       }
 
-      // 3) Единый 1-этажный стилобат-переход с магазинами под башнями и на всём широком разрыве (x = -520..-104, y = 234..265)
+      // 3) 1-этажный стилобат-переход в разрывах между башнями (крыша только в разрывах, НЕ по фасадам самих башен!)
       ctx.fillStyle = isWinter ? roofSnow : (isNight ? '#475569' : '#94a3b8');
-      ctx.fillRect(-520, 233, 416, 2);
+      ctx.fillRect(-520, 233, 108, 2); // крыша перехода слева от бежевой башни (-520..-412)
+      ctx.fillRect(-304, 233, 92, 2);  // крыша перехода между бежевой и коричневой башнями (-304..-212)
       ctx.fillStyle = isNight ? '#666054' : '#ded4c0';
       ctx.fillRect(-520, 235, 308, 30);
-      ctx.fillStyle = isNight ? '#5c2d1b' : '#9e4726';
-      ctx.fillRect(-212, 235, 108, 30);
+      // 1-й этаж ближайшей коричневой башни корп. 1.1 строго в одной вертикали со стеной выше (без выступающей крыши)
+      ctx.fillStyle = isNight ? '#63311e' : '#a64d2b';
+      ctx.fillRect(-212, 234, 108, 27);
+      ctx.fillStyle = isNight ? '#4d2415' : '#853a1d';
+      ctx.fillRect(-212, 234, 5, 27);
+      ctx.fillStyle = isNight ? '#7a3f28' : '#bf623d';
+      ctx.fillRect(-106, 234, 2, 27);
       // Тонкий стык между коричневым цоколем корп. 1.1 и светлым переходом на x = -212
       ctx.fillStyle = isNight ? 'rgba(0,0,0,0.25)' : 'rgba(40,30,20,0.18)';
       ctx.fillRect(-213, 235, 1, 30);
@@ -844,12 +889,8 @@ extendClass(MpeiDesktopWallpaper, class {
       ctx.fillStyle = isNight
         ? (u > 0.55 ? '#36190f' : '#442014')
         : (u > 0.55 ? '#6b2e18' : '#7d381e');
-      ctx.fillRect(px, yTop, 1, yStylo - yTop);
-
-      ctx.fillStyle = isWinter ? roofSnow : (isNight ? '#3f4754' : '#78716c');
-      ctx.fillRect(px, yStylo - 1, 1, 2);
-      ctx.fillStyle = isNight ? '#3a1b10' : '#6e311b';
-      ctx.fillRect(px, yStylo + 1, 1, yBot - (yStylo + 1));
+      // Боковая стена коричневой башни идёт строго вертикально вниз до цоколя (без выступающей крыши 1-го этажа)
+      ctx.fillRect(px, yTop, 1, (yBot - 3) - yTop);
       const ySign = perspY(238, dx);
       ctx.fillStyle = isNight ? '#111827' : '#1c1917';
       ctx.fillRect(px, ySign, 1, 3);
@@ -1085,41 +1126,7 @@ extendClass(MpeiDesktopWallpaper, class {
     for (let zx = RIGHT_SIDE_ROAD_CX - 10; zx <= RIGHT_SIDE_ROAD_CX + 9; zx += 4) {
       ctx.fillRect(zx, 288, 2, 4);
     }
-
-    const lxAt = (y) => Math.round(getSideRoadCenterX('left', y));
-    const rxAt = (y) => Math.round(getSideRoadCenterX('right', y));
-    const sideItems = [
-      // Левый проезд (Энергетический пр-д): деревья, припаркованные машины и знаки строго вдоль перспективной оси
-      { y: 251, fn: () => this._drawSideLawnTree(ctx, lxAt(251) - 10, 251, 0.36, false) },
-      { y: 251, fn: () => this._drawSideLawnTree(ctx, lxAt(251) + 9,  251, 0.36, false) },
-      { y: 257, fn: () => this._drawSideLawnTree(ctx, lxAt(257) - 11, 257, 0.45, false) },
-      { y: 257, fn: () => this._drawSideLawnTree(ctx, lxAt(257) + 10, 257, 0.45, false) },
-      { y: 260, fn: () => this._drawFrontParkedCar(ctx, lxAt(260) - 4, 260, 5, 5, '#1e293b', '#64748b') },
-      { y: 266, fn: () => this._drawSideLawnTree(ctx, lxAt(266) + 13, 266, 0.56, true)  },
-      { y: 267, fn: () => this._drawSideLawnTree(ctx, lxAt(267) - 14, 267, 0.58, false) },
-      { y: 270, fn: () => this._drawFrontParkedCar(ctx, lxAt(270) - 5, 270, 7, 6, '#334155', '#94a3b8') },
-      { y: 279, fn: () => this._drawSideLawnTree(ctx, lxAt(279) - 17, 279, 0.72, false) },
-      { y: 281, fn: () => this._drawFrontParkedCar(ctx, lxAt(281) - 6, 281, 9, 8, '#e2e8f0', '#ffffff') },
-      { y: 289, fn: () => this._drawRoadSign(ctx, LEFT_SIDE_ROAD_CX + 14, 289, 'noEntry') },
-      { y: 289, fn: () => this._drawRoadSign(ctx, LEFT_SIDE_ROAD_CX - 15, 289, 'crosswalk') },
-
-      // Правый проезд (ул. Лапина): зеркально вдоль перспективной оси
-      { y: 251, fn: () => this._drawSideLawnTree(ctx, rxAt(251) - 9,  251, 0.36, false) },
-      { y: 251, fn: () => this._drawSideLawnTree(ctx, rxAt(251) + 10, 251, 0.36, false) },
-      { y: 257, fn: () => this._drawSideLawnTree(ctx, rxAt(257) - 10, 257, 0.45, false) },
-      { y: 257, fn: () => this._drawSideLawnTree(ctx, rxAt(257) + 11, 257, 0.45, false) },
-      { y: 260, fn: () => this._drawRearParkedCar(ctx, rxAt(260) + 4, 260, 5, 5, '#94a3b8', '#e2e8f0') },
-      { y: 266, fn: () => this._drawSideLawnTree(ctx, rxAt(266) - 13, 266, 0.56, false) },
-      { y: 267, fn: () => this._drawSideLawnTree(ctx, rxAt(267) + 14, 267, 0.58, false) },
-      { y: 270, fn: () => this._drawRearParkedCar(ctx, rxAt(270) + 5, 270, 7, 6, '#e2e8f0', '#ffffff') },
-      { y: 275, fn: () => this._drawRoadSign(ctx, rxAt(275) - 13, 275, 'parking') },
-      { y: 281, fn: () => this._drawRearParkedCar(ctx, rxAt(281) + 6, 281, 9, 8, '#2563eb', '#60a5fa') },
-      { y: 289, fn: () => this._drawRoadSign(ctx, RIGHT_SIDE_ROAD_CX - 15, 289, 'crosswalk') },
-      { y: 289, fn: () => this._drawRoadSign(ctx, RIGHT_SIDE_ROAD_CX + 14, 289, 'crosswalk') }
-    ];
-
-    sideItems.sort((a, b) => a.y - b.y);
-    for (const it of sideItems) it.fn();
+    // Деревья, припаркованные машины и знаки боковых улиц теперь рисуются в _drawPlazaTreesAndPeople с честной Z-сортировкой
   }
 
   _drawRoadSign(ctx, x, baseY, type) {
@@ -1177,8 +1184,11 @@ extendClass(MpeiDesktopWallpaper, class {
     if (rightW > 0) ctx.rect(RIGHT_PAV_X2, 236, 737 - RIGHT_PAV_X2, 18);
     ctx.clip();
 
+    // Двухпроходная отрисовка: сначала дальняя полоса (y <= 246), затем ближняя (y > 246) для верного перекрытия
+    for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < this.distantCars.length; i++) {
       const dc = this.distantCars[i];
+      if ((pass === 0 && dc.y > 246) || (pass === 1 && dc.y <= 246)) continue;
       const x = Math.round(dc.x - 3);
       const y = Math.round(dc.y);
       const pal = dc.pal;
@@ -1226,6 +1236,7 @@ extendClass(MpeiDesktopWallpaper, class {
         ctx.fillStyle = flash ? '#3b82f6' : (pal.isAmbulance ? '#ef4444' : '#60a5fa');
         ctx.fillRect(x + 3, y - 4, 1, 1);
       }
+    }
     }
     ctx.restore();
   }
@@ -1649,43 +1660,67 @@ extendClass(MpeiDesktopWallpaper, class {
   }
 
   _drawWingWindows(ctx) {
-    for (const w of this.wingWindows) {
-      if (w.isSingle) {
-        this._drawSingleWingWindow(ctx, w.x, w.y, w.h, w.lit);
-      } else if (w.isPair) {
-        this._drawPairedWingWindow(ctx, w.x, w.y, w.h, w.lit);
-      } else {
-        this._drawWindow(ctx, w.x, w.y, w.w, w.h, w.lit);
+    // Кэшируем 80 окон крыльев на offscreen-слое (перерисовывается только при переключении света или смене дня/ночи)
+    const X0 = -14;
+    const Y0 = 114;
+    const cw = 670;
+    const ch = 136;
+    let litBits = this.isNight ? 'N' : 'D';
+    for (let i = 0; i < this.wingWindows.length; i++) {
+      litBits += this.wingWindows[i].lit ? '1' : '0';
+    }
+    const layer = this._ensureOffscreenLayer('_wingWinCache', cw, ch);
+    if (layer.key !== litBits) {
+      const octx = layer.ctx;
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+      octx.clearRect(0, 0, cw, ch);
+      octx.save();
+      octx.translate(-X0, -Y0);
+      for (let i = 0; i < this.wingWindows.length; i++) {
+        const w = this.wingWindows[i];
+        if (w.isSingle) {
+          this._drawSingleWingWindow(octx, w.x, w.y, w.h, w.lit);
+        } else if (w.isPair) {
+          this._drawPairedWingWindow(octx, w.x, w.y, w.h, w.lit);
+        } else {
+          this._drawWindow(octx, w.x, w.y, w.w, w.h, w.lit);
+        }
       }
+      octx.restore();
+      layer.key = litBits;
+    }
+    ctx.drawImage(layer.canvas, X0, Y0);
 
-      if (w.lit && w.guest) {
-        ctx.save();
-        ctx.beginPath();
-        if (w.isSingle) {
-          ctx.rect(w.x + 1, w.y + 1, 5, w.h - 2);
-        } else if (w.isPair) {
-          ctx.rect(w.x + 1, w.y + 1, 5, w.h - 2);
-          ctx.rect(w.x + 9, w.y + 1, 5, w.h - 2);
-        } else {
-          ctx.rect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
-        }
-        ctx.clip();
+    // Поверх кэша рисуем только активные силуэты гостей (обычно 0–2 окна на весь фасад)
+    for (let i = 0; i < this.wingWindows.length; i++) {
+      const w = this.wingWindows[i];
+      if (!w.lit || !w.guest) continue;
+      ctx.save();
+      ctx.beginPath();
+      if (w.isSingle) {
+        ctx.rect(w.x + 1, w.y + 1, 5, w.h - 2);
+      } else if (w.isPair) {
+        ctx.rect(w.x + 1, w.y + 1, 5, w.h - 2);
+        ctx.rect(w.x + 9, w.y + 1, 5, w.h - 2);
+      } else {
+        ctx.rect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+      }
+      ctx.clip();
 
-        // Силуэт по пояс в масштабе пешехода (6–7px над подоконником)
-        const isMoving = w.guest.state !== 'standing';
-        const moveDir = w.guest.state === 'entering'
-          ? (w.x < W / 2 ? -1 : 1)
-          : (w.guest.state === 'leaving' ? (w.x < W / 2 ? 1 : -1) : 0);
-        this._drawWindowSilhouette(ctx, w.guest, w.y + w.h - 1, isMoving, moveDir);
-        ctx.restore();
+      // Силуэт по пояс в масштабе пешехода (6–7px над подоконником)
+      const isMoving = w.guest.state !== 'standing';
+      const moveDir = w.guest.state === 'entering'
+        ? (w.x < W / 2 ? -1 : 1)
+        : (w.guest.state === 'leaving' ? (w.x < W / 2 ? 1 : -1) : 0);
+      this._drawWindowSilhouette(ctx, w.guest, w.y + w.h - 1, isMoving, moveDir);
+      ctx.restore();
 
-        if (w.isSingle) {
-          this._drawSingleWingMullions(ctx, w.x, w.y, w.h);
-        } else if (w.isPair) {
-          this._drawPairedWingMullions(ctx, w.x, w.y, w.h);
-        } else {
-          this._drawWindowMullions(ctx, w.x, w.y, w.w, w.h);
-        }
+      if (w.isSingle) {
+        this._drawSingleWingMullions(ctx, w.x, w.y, w.h);
+      } else if (w.isPair) {
+        this._drawPairedWingMullions(ctx, w.x, w.y, w.h);
+      } else {
+        this._drawWindowMullions(ctx, w.x, w.y, w.w, w.h);
       }
     }
   }
@@ -2570,7 +2605,7 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
         const prog = (this.time * 2.8 + i * 0.29) % 1;
         if (prog > 0.45) continue;
         const rx = (i * 73 + Math.floor(this.time * 2.8 + i * 0.29) * 41) % (vw - 12) + 6;
-        const ry = this.padY + 270 + ((i * 31) % 86);
+        const ry = this.padY + 270 + ((i * 31) % (86 + this.padBot));
         if (prog < 0.2) {
           ctx.fillRect(rx, ry, 2, 1);
         } else {
@@ -2930,7 +2965,8 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
       this._drawPixelLine(ctx, zx + 5, 354, zx + 10, 358, '#ca8a04', 1);
     }
     ctx.fillStyle = '#94a3b8';
-    for (let dx = -px + 14; dx < W + px; dx += 20) {
+    for (let dx = -px + 14; dx < W + px - 14; dx += 20) {
+      if (dx > BOT_SIDE_ROAD_CX - BOT_ROAD_HALF_W - 8 && dx < BOT_SIDE_ROAD_CX + BOT_ROAD_HALF_W + 4) continue;
       if (dx < CROSSWALK_X1 - 12 || dx > CROSSWALK_X2 + 6) {
         ctx.fillRect(dx, 350, 9, 1);
       }
@@ -2952,6 +2988,103 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     if (lGap1 > -px) ctx.fillRect(-px, 293, lGap1 + px, 1);
     ctx.fillRect(lGap2, 293, rGap1 - lGap2, 1);
     if (W + px > rGap2) ctx.fillRect(rGap2, 293, (W + px) - rGap2, 1);
+
+    // 6. Нижний тротуар противоположной стороны Красноказарменной улицы и 1-й Краснокурсантский пр-д
+    if (this.padBot > 0) {
+      const botH = this.padBot;
+      const bGap1 = BOT_SIDE_ROAD_CX - BOT_ROAD_HALF_W;
+      const bGap2 = BOT_SIDE_ROAD_CX + BOT_ROAD_HALF_W;
+
+      // Полосатый жёлто-серый бордюр вдоль нижнего края дороги (y = 360..361), с разрывом под нижнюю дорогу
+      for (let bx = -px; bx < W + px; bx++) {
+        if (bx >= bGap1 && bx < bGap2) continue;
+        if (bx >= CROSSWALK_X1 - 2 && bx <= CROSSWALK_X2) {
+          ctx.fillStyle = '#fde047';
+        } else {
+          ctx.fillStyle = ((bx >> 3) & 1) === 0 ? '#eab308' : '#334155';
+        }
+        ctx.fillRect(bx, H, 1, Math.min(2, botH));
+      }
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
+      if (bGap1 > -px) ctx.fillRect(-px, H, bGap1 + px, 1);
+      if (W + px > bGap2) ctx.fillRect(bGap2, H, (W + px) - bGap2, 1);
+
+      // Ровный тротуар без плиток и газона — как сверху (y >= 362)
+      if (botH > 2) {
+        const walkY = H + 2;
+        const walkH = botH - 2;
+        ctx.fillStyle = plazaCol;
+        ctx.fillRect(-px, walkY, totalW, walkH);
+
+        // Тень от бордюра или снежная кромка зимой
+        ctx.fillStyle = isWinter
+          ? (isNight ? '#75869c' : '#eef5fc')
+          : 'rgba(15, 23, 42, 0.16)';
+        ctx.fillRect(-px, walkY, totalW, 1);
+
+        // Тактильная жёлтая полоса у выхода с главного пешеходного перехода
+        if (botH >= 5) {
+          ctx.fillStyle = isNight ? '#b48a14' : '#eab308';
+          ctx.fillRect(CROSSWALK_X1, H + 3, cwWidth, 2);
+          ctx.fillStyle = isNight ? '#856510' : '#ca8a04';
+          for (let tx = CROSSWALK_X1 + 2; tx < CROSSWALK_X2; tx += 4) {
+            ctx.fillRect(tx, H + 3, 1, 2);
+          }
+        }
+
+        // Осенние листья на нижнем тротуаре
+        if (isAutumn) {
+          const leafCols = isNight
+            ? ['#b45309', '#c2410c', '#991b1b', '#ca8a04']
+            : ['#facc15', '#f59e0b', '#ea580c', '#dc2626'];
+          const count = Math.round(totalW * 0.08);
+          for (let i = 1; i <= count; i++) {
+            const h1 = Math.imul(i ^ 0x6b2f1c3d, 0x27d4eb2d) >>> 0;
+            const h2 = Math.imul(i ^ 0x4a9e3779, 0x85ebca6b) >>> 0;
+            const lx = (h1 % (totalW - 8)) - px + 4;
+            const ly = walkY + 1 + (h2 % Math.max(1, walkH - 2));
+            if (lx >= bGap1 - 2 && lx <= bGap2 + 2) continue;
+            ctx.fillStyle = leafCols[i & 3];
+            ctx.fillRect(lx, ly, (i % 3 === 0) ? 2 : 1, 1);
+          }
+        }
+
+        // Влажный блеск тротуара в дождь
+        if (isWet && walkH >= 5) {
+          ctx.fillStyle = isNight ? 'rgba(148, 197, 255, 0.11)' : 'rgba(255, 255, 255, 0.15)';
+          ctx.fillRect(140, walkY + 3, 44, 2);
+          ctx.fillRect(320, walkY + 4, 52, 2);
+          ctx.fillRect(495, walkY + 3, 38, 2);
+        }
+      }
+
+      // 7. Нижняя двухполосная дорога (1-й Краснокурсантский пр-д) строго вертикально вниз под дальней половиной левого крыла
+      const botRoadCol = isWet ? '#171c24' : (isNight ? '#1a202b' : '#272d38');
+      ctx.fillStyle = botRoadCol;
+      ctx.fillRect(bGap1, H, BOT_ROAD_HALF_W * 2, botH);
+      if (botH > 2) {
+        ctx.fillStyle = curbSideCol;
+        ctx.fillRect(bGap1 - 1, H + 2, 1, botH - 2);
+        ctx.fillRect(bGap2, H + 2, 1, botH - 2);
+      }
+
+      // Пешеходная «зебра» через нижнюю дорогу (y = 363..370 — точно по уровню прохода пешеходов, роверов и самокатов)
+      if (botH >= 5) {
+        const zH = Math.min(7, botH - 3);
+        ctx.fillStyle = isNight ? '#cbd5e1' : '#f8fafc';
+        for (let zx = bGap1 + 3; zx <= bGap2 - 4; zx += 5) {
+          ctx.fillRect(zx, H + 3, 2, zH);
+        }
+      }
+
+      // Центральная пунктирная разметка строго вертикально между полосами (ниже зебры)
+      if (botH >= 13) {
+        ctx.fillStyle = '#94a3b8';
+        for (let dy = 12; dy < botH; dy += 7) {
+          ctx.fillRect(BOT_SIDE_ROAD_CX, H + dy, 1, Math.min(4, botH - dy));
+        }
+      }
+    }
   }
 
   _drawTerraceClock(ctx) {
@@ -3087,7 +3220,50 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
 
     this._pushPlazaTagged(TRAFFIC_LIGHT_BASE_Y, 7);
     this._pushPlazaTagged(291, 8, null, 263, 291);
-    this._pushPlazaTagged(359, 8, null, 355, 359);
+    const botSignY = this.padBot >= 3 ? 363 : 359;
+    this._pushPlazaTagged(botSignY, 8, null, 355, botSignY);
+
+    // Деревья, припаркованные машины и дорожные знаки боковых улиц (с честной Z-сортировкой относительно пешеходов и самокатов)
+    if (!this._sideStreetProps) {
+      const lxAt = (y) => Math.round(getSideRoadCenterX('left', y));
+      const rxAt = (y) => Math.round(getSideRoadCenterX('right', y));
+      this._sideStreetProps = [
+        { type: 4,  y: 251, a: { x: lxAt(251) - 10, y: 251, scale: 0.36, warmAccent: false }, b: 0 },
+        { type: 4,  y: 251, a: { x: lxAt(251) + 9,  y: 251, scale: 0.36, warmAccent: false }, b: 1 },
+        { type: 4,  y: 257, a: { x: lxAt(257) - 11, y: 257, scale: 0.45, warmAccent: false }, b: 2 },
+        { type: 4,  y: 257, a: { x: lxAt(257) + 10, y: 257, scale: 0.45, warmAccent: false }, b: 3 },
+        { type: 17, y: 260, a: { x: lxAt(260) - 4,  y: 260, w: 5, h: 5, c1: '#1e293b', c2: '#64748b' } },
+        { type: 4,  y: 266, a: { x: lxAt(266) + 13, y: 266, scale: 0.56, warmAccent: true  }, b: 0 },
+        { type: 4,  y: 267, a: { x: lxAt(267) - 14, y: 267, scale: 0.58, warmAccent: false }, b: 1 },
+        { type: 17, y: 270, a: { x: lxAt(270) - 5,  y: 270, w: 7, h: 6, c1: '#334155', c2: '#94a3b8' } },
+        { type: 4,  y: 279, a: { x: lxAt(279) - 17, y: 279, scale: 0.72, warmAccent: false }, b: 2 },
+        { type: 17, y: 281, a: { x: lxAt(281) - 6,  y: 281, w: 9, h: 8, c1: '#e2e8f0', c2: '#ffffff' } },
+        { type: 19, y: 289, a: 'noEntry',   b: LEFT_SIDE_ROAD_CX + 14, c: 289 },
+        { type: 19, y: 289, a: 'crosswalk', b: LEFT_SIDE_ROAD_CX - 15, c: 289 },
+
+        { type: 4,  y: 251, a: { x: rxAt(251) - 9,  y: 251, scale: 0.36, warmAccent: false }, b: 1 },
+        { type: 4,  y: 251, a: { x: rxAt(251) + 10, y: 251, scale: 0.36, warmAccent: false }, b: 2 },
+        { type: 4,  y: 257, a: { x: rxAt(257) - 10, y: 257, scale: 0.45, warmAccent: false }, b: 3 },
+        { type: 4,  y: 257, a: { x: rxAt(257) + 11, y: 257, scale: 0.45, warmAccent: false }, b: 0 },
+        { type: 18, y: 260, a: { x: rxAt(260) + 4,  y: 260, w: 5, h: 5, c1: '#94a3b8', c2: '#e2e8f0' } },
+        { type: 4,  y: 266, a: { x: rxAt(266) - 13, y: 266, scale: 0.56, warmAccent: false }, b: 1 },
+        { type: 4,  y: 267, a: { x: rxAt(267) + 14, y: 267, scale: 0.58, warmAccent: false }, b: 2 },
+        { type: 18, y: 270, a: { x: rxAt(270) + 5,  y: 270, w: 7, h: 6, c1: '#e2e8f0', c2: '#ffffff' } },
+        { type: 19, y: 275, a: 'parking',   b: rxAt(275) - 13, c: 275 },
+        { type: 18, y: 281, a: { x: rxAt(281) + 6,  y: 281, w: 9, h: 8, c1: '#2563eb', c2: '#60a5fa' } },
+        { type: 19, y: 289, a: 'crosswalk', b: RIGHT_SIDE_ROAD_CX - 15, c: 289 },
+        { type: 19, y: 289, a: 'crosswalk', b: RIGHT_SIDE_ROAD_CX + 14, c: 289 }
+      ];
+    }
+    for (let i = 0; i < this._sideStreetProps.length; i++) {
+      const sp = this._sideStreetProps[i];
+      this._pushPlazaTagged(sp.y, sp.type, sp.a, sp.b || 0, sp.c || 0);
+    }
+    // Знаки пешеходного перехода на углах 1-го Краснокурсантского пр-да (внизу)
+    if (this.padBot >= 3) {
+      this._pushPlazaTagged(362, 19, 'crosswalk', BOT_SIDE_ROAD_CX - BOT_ROAD_HALF_W - 3, 362);
+      this._pushPlazaTagged(362, 19, 'crosswalk', BOT_SIDE_ROAD_CX + BOT_ROAD_HALF_W + 2, 362);
+    }
 
     // Девушка в розовом стоит у левого окна до первой встречи с ребятами с тележкой
     if (!this.pinkGirl.joinedCart) {
@@ -3149,6 +3325,9 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
         }
         case 15: this._drawSideMovingCar(ctx, it.a); break;
         case 16: this._drawWinterNewYearTree(ctx, it.b, it.c); break;
+        case 17: this._drawFrontParkedCar(ctx, it.a.x, it.a.y, it.a.w, it.a.h, it.a.c1, it.a.c2); break;
+        case 18: this._drawRearParkedCar(ctx, it.a.x, it.a.y, it.a.w, it.a.h, it.a.c1, it.a.c2); break;
+        case 19: this._drawRoadSign(ctx, it.b, it.c, it.a); break;
       }
     }
   }
@@ -3208,6 +3387,13 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
   }
 
   _drawBlueSpruce(ctx, x, baseY, h) {
+    const sp = this._getSpriteCached(`spruce_${h}`, 30, h + 12, 14, h + 8, (octx, ox, oy) => {
+      this._renderBlueSprucePixels(octx, ox, oy, h);
+    });
+    ctx.drawImage(sp.canvas, Math.round(x) - sp.anchorX, Math.round(baseY) - sp.anchorY);
+  }
+
+  _renderBlueSprucePixels(ctx, x, baseY, h) {
     const isNight = this.isNight;
     const isWinter = this.season === 'winter';
 
@@ -3256,6 +3442,25 @@ ctx.fillStyle = isNight ? 'rgba(8, 12, 20, 0.34)' : 'rgba(15, 23, 42, 0.24)';
   }
 
   _drawSideLawnTree(ctx, x, baseY, scale = 1, warmAccent = false, variant = null) {
+    const v = variant !== null ? variant : (Math.abs(Math.round(x * 7 + baseY * 3)) % 4);
+    const scKey = Math.round(scale * 100);
+    const half = Math.ceil(22 * scale) + 2;
+    const top = Math.ceil(52 * scale) + 2;
+    const bot = Math.ceil(5 * scale) + 2;
+    const sp = this._getSpriteCached(
+      `tree_${v}_${scKey}_${warmAccent ? 1 : 0}`,
+      half * 2 + 1,
+      top + bot,
+      half,
+      top,
+      (octx, ox, oy) => {
+        this._renderSideLawnTreePixels(octx, ox, oy, scale, warmAccent, v);
+      }
+    );
+    ctx.drawImage(sp.canvas, Math.round(x) - sp.anchorX, Math.round(baseY) - sp.anchorY);
+  }
+
+  _renderSideLawnTreePixels(ctx, x, baseY, scale = 1, warmAccent = false, variant = null) {
     const s = this.season;
     const isNight = this.isNight;
     const v = variant !== null ? variant : (Math.abs(Math.round(x * 7 + baseY * 3)) % 4);
@@ -4515,32 +4720,36 @@ _drawTransitStopSign(ctx, x, baseY) {
   }
 
   _drawYellowGarlandTree(ctx, x, baseY, idx) {
-ctx.fillStyle = this.isNight ? 'rgba(8, 12, 20, 0.34)' : 'rgba(15, 23, 42, 0.24)';
-    ctx.fillRect(x - 7, baseY, 16, 2);
+    // Статичный каркас дерева (кадка, ствол и 11 веток) кэшируем на спрайте — каждый кадр мерцают только лампочки
+    const baseSp = this._getSpriteCached('garland_tree_base', 37, 50, 18, 46, (octx, ox, oy) => {
+      octx.fillStyle = this.isNight ? 'rgba(8, 12, 20, 0.34)' : 'rgba(15, 23, 42, 0.24)';
+      octx.fillRect(ox - 7, oy, 16, 2);
 
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(x - 6, baseY - 4, 13, 5);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(x - 5, baseY - 4, 11, 3);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(x - 5, baseY - 4, 11, 1);
+      octx.fillStyle = '#475569';
+      octx.fillRect(ox - 6, oy - 4, 13, 5);
+      octx.fillStyle = '#94a3b8';
+      octx.fillRect(ox - 5, oy - 4, 11, 3);
+      octx.fillStyle = '#cbd5e1';
+      octx.fillRect(ox - 5, oy - 4, 11, 1);
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(x - 2, baseY - 19, 5, 15);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(x - 1, baseY - 19, 3, 15);
+      octx.fillStyle = '#cbd5e1';
+      octx.fillRect(ox - 2, oy - 19, 5, 15);
+      octx.fillStyle = '#f8fafc';
+      octx.fillRect(ox - 1, oy - 19, 3, 15);
 
-    const branches = [
-      [0, -15, -15, -28], [0, -15, 15, -28],
-      [0, -18, -11, -36], [0, -18, 11, -36],
-      [0, -19, -5, -42],  [0, -19, 5, -42],
-      [0, -19, 0, -44],
-      [-8, -23, -17, -33], [8, -23, 17, -33],
-      [-6, -29, -14, -39], [6, -29, 14, -39]
-    ];
-    for (const [x1, y1, x2, y2] of branches) {
-      this._drawPixelLine(ctx, x + x1, baseY + y1, x + x2, baseY + y2, '#d8e0ea', 1);
-    }
+      const branches = [
+        [0, -15, -15, -28], [0, -15, 15, -28],
+        [0, -18, -11, -36], [0, -18, 11, -36],
+        [0, -19, -5, -42],  [0, -19, 5, -42],
+        [0, -19, 0, -44],
+        [-8, -23, -17, -33], [8, -23, 17, -33],
+        [-6, -29, -14, -39], [6, -29, 14, -39]
+      ];
+      for (const [x1, y1, x2, y2] of branches) {
+        this._drawPixelLine(octx, ox + x1, oy + y1, ox + x2, oy + y2, '#d8e0ea', 1);
+      }
+    });
+    ctx.drawImage(baseSp.canvas, Math.round(x) - baseSp.anchorX, Math.round(baseY) - baseSp.anchorY);
 
     const garlandPts = [
       [-2, -5], [2, -6], [-1, -8], [1, -9], [-2, -11], [2, -12], [-1, -14], [1, -16], [0, -18],
@@ -4573,88 +4782,86 @@ ctx.fillStyle = this.isNight ? 'rgba(8, 12, 20, 0.34)' : 'rgba(15, 23, 42, 0.24)
 
   _drawWinterNewYearTree(ctx, x, baseY) {
     const isNight = this.isNight;
+    const tipY = baseY - 5 - 51 - 4;
 
-    // Тень под ёлкой на заснеженной площади
-    ctx.fillStyle = isNight ? 'rgba(8, 12, 20, 0.42)' : 'rgba(15, 23, 42, 0.26)';
-    ctx.fillRect(x - 13, baseY - 1, 27, 3);
-    ctx.fillRect(x - 10, baseY - 2, 21, 1);
+    // Статичная часть ёлки (хвоя, тень, ограждение и шары) кэшируется 1 раз
+    const treeSp = this._getSpriteCached('ny_tree_base', 31, 68, 15, 64, (octx, ox, oy) => {
+      octx.fillStyle = isNight ? 'rgba(8, 12, 20, 0.42)' : 'rgba(15, 23, 42, 0.26)';
+      octx.fillRect(ox - 13, oy - 1, 27, 3);
+      octx.fillRect(ox - 10, oy - 2, 21, 1);
 
-    // Хвойные ярусы (стройный высокий конус ~53px над тумбой, как главная ёлка у входа МЭИ)
-    const darkCol  = isNight ? '#071d12' : '#0d3320';
-    const midCol   = isNight ? '#0f3320' : '#164d30';
-    const lightCol = isNight ? '#194d32' : '#236e45';
-    const snowCol  = isNight ? '#cbd5e1' : '#f1f7fd';
+      const darkCol  = isNight ? '#071d12' : '#0d3320';
+      const midCol   = isNight ? '#0f3320' : '#164d30';
+      const lightCol = isNight ? '#194d32' : '#236e45';
+      const snowCol  = isNight ? '#cbd5e1' : '#f1f7fd';
 
-    const tiers = 11;
-    const treeBotY = baseY - 5;
-    const crownH = 51;
-    for (let t = 0; t < tiers; t++) {
-      const frac = t / (tiers - 1);
-      const ty = Math.round(treeBotY - frac * crownH);
-      const halfW = Math.max(1, Math.round((1 - frac * 0.92) * 13));
-      const rowH = t < tiers - 2 ? 6 : 5;
+      const tiers = 11;
+      const treeBotY = oy - 5;
+      const crownH = 51;
+      for (let t = 0; t < tiers; t++) {
+        const frac = t / (tiers - 1);
+        const ty = Math.round(treeBotY - frac * crownH);
+        const halfW = Math.max(1, Math.round((1 - frac * 0.92) * 13));
+        const rowH = t < tiers - 2 ? 6 : 5;
 
-      ctx.fillStyle = darkCol;
-      ctx.fillRect(x - halfW, ty - rowH + 1, halfW * 2 + 1, rowH);
-      ctx.fillStyle = midCol;
-      ctx.fillRect(x - halfW + 1, ty - rowH, Math.max(1, halfW * 2 - 1), rowH - 1);
-      if (halfW >= 3) {
-        ctx.fillStyle = lightCol;
-        ctx.fillRect(x - halfW + 1, ty - rowH, Math.max(1, halfW - 1), 2);
-      }
-      // Лёгкая присыпка инеем/снегом по краям веток
-      if (t > 0 && t < tiers - 1 && halfW >= 3) {
-        ctx.fillStyle = snowCol;
-        ctx.fillRect(x - halfW, ty - rowH + 1, 2, 1);
-        if (t % 2 === 0) {
-          ctx.fillRect(x + halfW - 1, ty - rowH + 1, 2, 1);
+        octx.fillStyle = darkCol;
+        octx.fillRect(ox - halfW, ty - rowH + 1, halfW * 2 + 1, rowH);
+        octx.fillStyle = midCol;
+        octx.fillRect(ox - halfW + 1, ty - rowH, Math.max(1, halfW * 2 - 1), rowH - 1);
+        if (halfW >= 3) {
+          octx.fillStyle = lightCol;
+          octx.fillRect(ox - halfW + 1, ty - rowH, Math.max(1, halfW - 1), 2);
+        }
+        if (t > 0 && t < tiers - 1 && halfW >= 3) {
+          octx.fillStyle = snowCol;
+          octx.fillRect(ox - halfW, ty - rowH + 1, 2, 1);
+          if (t % 2 === 0) {
+            octx.fillRect(ox + halfW - 1, ty - rowH + 1, 2, 1);
+          }
         }
       }
-    }
-    // Верхушка ели под звездой
-    const tipY = treeBotY - crownH - 4;
-    ctx.fillStyle = darkCol;
-    ctx.fillRect(x - 1, tipY, 3, 4);
-    ctx.fillStyle = midCol;
-    ctx.fillRect(x, tipY - 2, 1, 4);
+      const localTipY = treeBotY - crownH - 4;
+      octx.fillStyle = darkCol;
+      octx.fillRect(ox - 1, localTipY, 3, 4);
+      octx.fillStyle = midCol;
+      octx.fillRect(ox, localTipY - 2, 1, 4);
 
-    // Праздничное оранжево-золотое светящееся ограждение у подножия («С Новым Годом»)
-    ctx.fillStyle = '#9a3412';
-    ctx.fillRect(x - 10, baseY - 5, 21, 5);
-    ctx.fillStyle = isNight ? '#f97316' : '#ea580c';
-    ctx.fillRect(x - 9, baseY - 4, 19, 4);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(x - 9, baseY - 5, 19, 1);
-    // Деление секций ограждения и золотые пиксели надписи
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(x - 3, baseY - 4, 1, 4);
-    ctx.fillRect(x + 3, baseY - 4, 1, 4);
-    ctx.fillStyle = '#fef08a';
-    for (const lx of [-7, -5, -1, 1, 5, 7]) {
-      ctx.fillRect(x + lx, baseY - 3, 1, 1);
-    }
-    ctx.fillStyle = '#fed7aa';
-    for (const lx of [-8, -6, 0, 6, 8]) {
-      ctx.fillRect(x + lx, baseY - 2, 1, 1);
-    }
+      octx.fillStyle = '#9a3412';
+      octx.fillRect(ox - 10, oy - 5, 21, 5);
+      octx.fillStyle = isNight ? '#f97316' : '#ea580c';
+      octx.fillRect(ox - 9, oy - 4, 19, 4);
+      octx.fillStyle = '#fde047';
+      octx.fillRect(ox - 9, oy - 5, 19, 1);
+      octx.fillStyle = '#7c2d12';
+      octx.fillRect(ox - 3, oy - 4, 1, 4);
+      octx.fillRect(ox + 3, oy - 4, 1, 4);
+      octx.fillStyle = '#fef08a';
+      for (const lx of [-7, -5, -1, 1, 5, 7]) {
+        octx.fillRect(ox + lx, oy - 3, 1, 1);
+      }
+      octx.fillStyle = '#fed7aa';
+      for (const lx of [-8, -6, 0, 6, 8]) {
+        octx.fillRect(ox + lx, oy - 2, 1, 1);
+      }
 
-    // Шары (золотые, серебряные, красные)
-    const baubles = [
-      [-9, -9, '#eab308'], [-4, -10, '#dc2626'], [2, -9, '#e2e8f0'], [8, -10, '#eab308'],
-      [-8, -16, '#e2e8f0'], [-2, -17, '#eab308'], [5, -16, '#dc2626'], [9, -15, '#eab308'],
-      [-7, -23, '#dc2626'], [0, -24, '#e2e8f0'], [6, -23, '#eab308'],
-      [-5, -30, '#eab308'], [1, -31, '#dc2626'], [5, -29, '#e2e8f0'],
-      [-4, -37, '#e2e8f0'], [2, -38, '#eab308'],
-      [-2, -44, '#dc2626'], [2, -45, '#eab308'],
-      [0, -50, '#e2e8f0']
-    ];
-    for (let i = 0; i < baubles.length; i++) {
-      const [bx, by, col] = baubles[i];
-      ctx.fillStyle = col;
-      ctx.fillRect(x + bx, baseY + by, 2, 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x + bx, baseY + by, 1, 1);
-    }
+      const baubles = [
+        [-9, -9, '#eab308'], [-4, -10, '#dc2626'], [2, -9, '#e2e8f0'], [8, -10, '#eab308'],
+        [-8, -16, '#e2e8f0'], [-2, -17, '#eab308'], [5, -16, '#dc2626'], [9, -15, '#eab308'],
+        [-7, -23, '#dc2626'], [0, -24, '#e2e8f0'], [6, -23, '#eab308'],
+        [-5, -30, '#eab308'], [1, -31, '#dc2626'], [5, -29, '#e2e8f0'],
+        [-4, -37, '#e2e8f0'], [2, -38, '#eab308'],
+        [-2, -44, '#dc2626'], [2, -45, '#eab308'],
+        [0, -50, '#e2e8f0']
+      ];
+      for (let i = 0; i < baubles.length; i++) {
+        const [bx, by, col] = baubles[i];
+        octx.fillStyle = col;
+        octx.fillRect(ox + bx, oy + by, 2, 2);
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(ox + bx, oy + by, 1, 1);
+      }
+    });
+    ctx.drawImage(treeSp.canvas, Math.round(x) - treeSp.anchorX, Math.round(baseY) - treeSp.anchorY);
 
     // Тёплые мерцающие золотые гирлянды (россыпь огоньков, как на фото ёлки МЭИ)
     const lights = [

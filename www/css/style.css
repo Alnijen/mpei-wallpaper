@@ -53,6 +53,21 @@ html, body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: default;
+  transform: translateZ(0);
+}
+
+/* Затемнение фона (для лучшей читаемости ярлыков рабочего стола) */
+.dim-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  background: #000000;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateZ(0);
+  will-change: opacity;
+  transition: opacity 0.12s ease;
 }
 
 /* Мягкие CRT-сканлайны */
@@ -61,6 +76,8 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 10;
+  transform: translateZ(0);
+  will-change: opacity;
   background:
     repeating-linear-gradient(
       to bottom,

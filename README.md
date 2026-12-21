@@ -6,7 +6,7 @@
 ![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-2b2720)
 ![AI Assisted](https://img.shields.io/badge/AI-Assisted_Code-575247)
 
-**[🇷🇺 Русский](#russian) · [🇬🇧 English](#english) · [▶ Открыть в браузере (Live Demo)](https://alnijen.github.io/mpei-wallpaper/www/)**
+**[🇷🇺 Русский](#russian) · [🇬🇧 English](#english) · [▶ Открыть в браузере (Live Demo)](https://alnijen.github.io/mpei-wallpaper/www/) · [🖼 Steam Workshop (Wallpaper Engine)](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292)**
 
 ---
 
@@ -15,6 +15,7 @@
 ## 🇷🇺 Русский
 
 > 🌐 **Онлайн-версия (без установки):** [alnijen.github.io/mpei-wallpaper/www/](https://alnijen.github.io/mpei-wallpaper/www/)  
+> 🖼 **Steam Workshop (Wallpaper Engine):** [MPEI - Live Wallpaper | МЭИ - Живые обои](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292)  
 > *(Нажмите на красные электронные часы над входом, чтобы открыть меню параметров атмосферы и FM-плеер).*
 
 Интерактивная пиксельная панорама главного учебного корпуса **НИУ «МЭИ»** (Красноказарменная ул., 17) и прилегающих улиц в формате живых обоев для ПК, смартфонов, браузера и Wallpaper Engine.
@@ -31,8 +32,8 @@
 - **Архитектура и окружение:** главный корпус МЭИ с полными боковыми крыльями и угловыми павильонами, перспектива Энергетического проезда и улицы Лапина, соседние здания, силуэты в окнах аудиторий и новогодняя ёлка зимой.
 - **Времена года, погода и сутки:** лето, золотая осень с ковром листвы, зима со светящимися гирляндами на деревьях и цветущая весна; дождь, снегопад, дневные тени и ночная архитектурная подсветка фасада.
 - **Реалистичная синхронизация:** автоматическое переключение сезона и времени суток по календарю и часам устройства, а также реальное время `ЧЧ:ММ:СС` на табло МЭИ.
-- **Живой городской трафик:** двухполосное движение по Красноказарменной улице (автомобили, такси, спецтранспорт, мотоциклы, электробусы), трамваи с остановкой, сквозное движение по боковым проездам и дальней улице, работающий пешеходный светофор.
-- **Гибкая настройка экрана и плотности:** конкретные форматы (`АВТО`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), отдельный ползунок **масштаба (`75%–140%`)** внутри выбранного разрешения, ползунки количества прохожих, курящих компаний, автопотока, велосипедистов и самокатчиков + фильтр **CRT-сканлайнов**.
+- **Живой городской трафик:** двухполосное движение по Красноказарменной улице (автомобили, такси, спецтранспорт, мотоциклы, электробусы), трамваи с остановкой, сквозное движение по боковым проездам (Энергетический пр-д, ул. Лапина, 1-й Краснокурсантский пр-д) и дальней улице, работающий пешеходный светофор.
+- **Гибкая настройка экрана, отступа и затемнения:** конкретные форматы (`АВТО`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), отдельный ползунок **масштаба (`75%–140%`)**, точный **отступ снизу под панель задач (`0.0%–10.0%`)**, **затемнение фона (`0%–80%`)** для удобного чтения ярлыков, ползунки плотности прохожих, курящих компаний, автопотока, велосипедистов и самокатчиков + фильтр **CRT-сканлайнов** (все настройки также доступны в правой панели Wallpaper Engine).
 - **Встроенный 16-битный плеер:** 14 процедурных FM-треков с плавной регулировкой громкости (`0%–100%`).
 - **Секреты и пасхалки:** скрытые интерактивные детали и сценки кампуса, которые можно обнаружить прямо на площади.
 
@@ -119,6 +120,7 @@ mpei-wallpaper/
 ## 🇬🇧 English
 
 > 🌐 **Live Web Demo (no install required):** [alnijen.github.io/mpei-wallpaper/www/](https://alnijen.github.io/mpei-wallpaper/www/)  
+> 🖼 **Steam Workshop (Wallpaper Engine):** [MPEI - Live Wallpaper | МЭИ - Живые обои](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292)  
 > *(Click or tap the red digital clock above the entrance to open the atmosphere settings and 16-bit FM player).*
 
 An interactive pixel-art live wallpaper of the Main Academic Building of **National Research University "MPEI"** (17 Krasnokazarmennaya St., Moscow) and its surrounding streets - designed for Windows, Android, web browsers, and Wallpaper Engine.
@@ -135,8 +137,8 @@ Open the atmosphere settings menu by clicking or tapping the red digital clock a
 - **Architecture & Surroundings:** the full MPEI main building with extended side wings and corner pavilions, 1-point perspective of Energetichesky Proezd and Lapina Street, neighboring Moscow buildings, auditorium window silhouettes, and a festive New Year tree in winter.
 - **Seasons, Weather & Time of Day:** summer, golden autumn with leaf-strewn lawns, winter with glowing fairy-light trees, and blooming spring; rain, snowfall, daytime shadows, and nighttime architectural facade illumination.
 - **Realistic Synchronization:** automatic switching of seasons and time of day based on your device's calendar and clock, plus real-time `HH:MM:SS` on the MPEI digital display.
-- **Living City Traffic:** multi-lane two-way traffic on Krasnokazarmennaya Street (cars, taxis, emergency vehicles, motorcycles, electric buses), trams with stops, side-street turns and distant two-way traffic, and a working pedestrian crosswalk signal.
-- **Flexible Display & Density:** preset aspect ratios (`AUTO`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), an independent **camera zoom slider (`75%–140%`)** within any aspect ratio, sliders for pedestrians, smoking groups, car traffic, cyclists, and e-scooters, plus a **CRT scanlines** filter.
+- **Living City Traffic:** multi-lane two-way traffic on Krasnokazarmennaya Street (cars, taxis, emergency vehicles, motorcycles, electric buses), trams with stops, side-street turns (Energetichesky Proezd, Lapina St., 1st Krasnokursantsky Proezd) and distant two-way traffic, and a working pedestrian crosswalk signal.
+- **Flexible Display, Offset & Dimming:** preset aspect ratios (`AUTO`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), an independent **camera zoom slider (`75%–140%`)**, fractional **taskbar bottom offset (`0.0%–10.0%`)**, **background dimming (`0%–80%`)** for desktop icon readability, sliders for pedestrians, smoking groups, car traffic, cyclists, and e-scooters, plus a **CRT scanlines** filter (all settings are also exposed in the Wallpaper Engine sidebar).
 - **Built-in 16-bit Player:** 14 procedural FM chiptune tracks with smooth music volume control (`0%–100%`).
 - **Secrets & Easter Eggs:** hidden interactive details and campus scenes waiting to be discovered right on the plaza.
 

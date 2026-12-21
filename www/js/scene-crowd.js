@@ -76,7 +76,8 @@ const y = Math.round(p.y + (isPanic ? 0 : (p.jumpOffsetY || 0)));
 
     const isSmoking = p.mode === 'smoking';
     const isBoardHold = (p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot') && p.boardDelay > 0;
-    const isWaiting = p.mode === 'waitCrossTop' || p.mode === 'waitCrossBot' || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused;
+    const botWaitThreshold = this.padBot >= 4 ? 364.0 : 360.0;
+    const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused;
     const isFleeing = p.mode === 'fleeing' || p.mode === 'panicRun';
     const isStunned = (p.dazeTimer && p.dazeTimer > 0) || (p.stunTimer && p.stunTimer > 0);
     const s = (isSmoking || isWaiting || isStunned) ? 0 : Math.sin(p.phase);
@@ -295,7 +296,7 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
     const y = Math.round(p.y);
     const dir = p.dir >= 0 ? 1 : -1;
     const isSideWalk = p.mode === 'sideWalkIn' || p.mode === 'sideWalkOut';
-    const isVertical = isSideWalk || p.mode === 'crossingDown' || p.mode === 'crossingUp' || p.mode === 'waitCrossTop' || p.mode === 'waitCrossBot';
+    const isVertical = isSideWalk || p.mode === 'botSideWalkIn' || p.mode === 'botSideWalkOut' || p.mode === 'crossingDown' || p.mode === 'crossingUp' || p.mode === 'waitCrossTop' || p.mode === 'waitCrossBot';
     const isNight = this.isNight;
 
     if (isSideWalk) {
@@ -315,7 +316,7 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
     const ledIdx = Math.floor(this.time * 6 + (p.ledSeed || 0)) % rainbow.length;
 
     if (isVertical) {
-      const facingViewer = p.mode === 'sideWalkOut' || p.mode === 'crossingDown' || p.mode === 'waitCrossTop';
+      const facingViewer = p.mode === 'sideWalkOut' || p.mode === 'botSideWalkIn' || p.mode === 'crossingDown' || p.mode === 'waitCrossTop';
       // Компактные колёса
       ctx.fillStyle = '#090d16';
       ctx.fillRect(x - 3, y - 2, 1, 2);
@@ -422,7 +423,55 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
     const coat = coats[Math.floor(Math.random() * coats.length)];
     const speed = rideType === 'bike' ? (46 + Math.random() * 12) : (42 + Math.random() * 11);
 
-    // ~32% велосипедистов и самокатчиков выезжают со второстепенных улиц (Энергетический пр-д / ул. Лапина)
+    // ~32% райдеров выезжают со второстепенных улиц сверху (Энергетический пр-д / ул. Лапина)
+    // А если виден нижний тротуар (padBot >= 6) — ~36% райдеров ездят по нижнему тротуару и вдоль нижней дороги!
+    if (this.padBot >= 6 && Math.random() < 0.36) {
+      if (Math.random() < 0.28) {
+        // Выезд вверх вдоль тротуара 1-го Краснокурсантского пр-да
+        const sideEdge = Math.random() < 0.5 ? -1 : 1;
+        const startX = BOT_SIDE_ROAD_CX + sideEdge * (BOT_ROAD_HALF_W + 4);
+        this.people.push({
+          kind: 'rider',
+          isRider: true,
+          mode: 'botSideWalkOut',
+          sideStreet: 'bottom',
+          sideEdge,
+          turnBotSideEdge: 0,
+          rideType,
+          vehicleCol,
+          x: startX,
+          y: this._getBottomOffscreenY(),
+          dir: sideEdge >= 0 ? 1 : -1,
+          speed,
+          coat,
+          hat: '#1f2937',
+          phase: Math.random() * 6
+        });
+        return;
+      }
+      const fromLeft = Math.random() < 0.5;
+      const startX = fromLeft ? (-this.padX - 22) : (W + this.padX + 22);
+      const turnBotSideEdge = Math.random() < 0.34 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+      this.people.push({
+        kind: 'rider',
+        isRider: true,
+        mode: 'botRide',
+        sideStreet: null,
+        sideEdge: 0,
+        turnBotSideEdge,
+        rideType,
+        vehicleCol,
+        x: startX,
+        y: 365.0 + Math.random() * 3.0,
+        dir: fromLeft ? 1 : -1,
+        speed,
+        coat,
+        hat: '#1f2937',
+        phase: Math.random() * 6
+      });
+      return;
+    }
+
     if (Math.random() < 0.32) {
       const sideStreet = Math.random() < 0.5 ? 'left' : 'right';
       const sideEdge = Math.random() < 0.5 ? -1 : 1;
@@ -494,15 +543,16 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
     const isSummer = this.season === 'summer';
     const isSpring = this.season === 'spring';
     const isSideWalk = p.mode === 'sideWalkIn' || p.mode === 'sideWalkOut';
+    const isBotSideWalk = p.mode === 'botSideWalkIn' || p.mode === 'botSideWalkOut';
 
     const topCol = isSummer ? p.summerTop : (isSpring ? p.springCoat : p.warmCoat);
     const legCol = isSummer ? p.summerPantsCol : p.pantsCol;
 
-    // Перспективный вид спереди (выезжает со второстепенной улицы) или сзади (уезжает вглубь боковой улицы)
-    if (isSideWalk) {
+    // Перспективный вид спереди или сзади (боковые улицы сверху и 1-й Краснокурсантский пр-д снизу)
+    if (isSideWalk || isBotSideWalk) {
       const depthT = Math.max(0, Math.min(1, (p.y - 246) / (NARROW_FRONT_WALK_Y - 246)));
-      const pScale = 0.30 + 0.70 * Math.pow(depthT, 1.65);
-      const facingViewer = p.mode === 'sideWalkOut';
+      const pScale = isBotSideWalk ? 1.0 : (0.30 + 0.70 * Math.pow(depthT, 1.65));
+      const facingViewer = p.mode === 'sideWalkOut' || p.mode === 'botSideWalkIn';
 
       ctx.save();
       ctx.translate(x, y);

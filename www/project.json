@@ -3,6 +3,256 @@
   "type": "web",
   "file": "index.html",
   "general": {
-    "properties": {}
+    "supportsaudioprocessing": false,
+    "properties": {
+      "we_hint": {
+        "order": 1,
+        "text": "Настройки доступны здесь и по клику на красные часы МЭИ / Settings also open by clicking the red MPEI clock",
+        "type": "text"
+      },
+      "we_aspect": {
+        "order": 2,
+        "text": "Формат экрана / Aspect Ratio",
+        "type": "combo",
+        "value": "-1",
+        "options": [
+          {
+            "label": "АВТО / Auto",
+            "value": "-1"
+          },
+          {
+            "label": "16:9",
+            "value": "0"
+          },
+          {
+            "label": "16:10",
+            "value": "1"
+          },
+          {
+            "label": "21:9",
+            "value": "2"
+          },
+          {
+            "label": "4:3",
+            "value": "3"
+          },
+          {
+            "label": "9:19.5 (Телефон / Phone)",
+            "value": "4"
+          },
+          {
+            "label": "9:20 (Телефон / Phone)",
+            "value": "5"
+          }
+        ]
+      },
+      "we_zoom": {
+        "order": 3,
+        "text": "Масштаб (%) / Camera Zoom (%)",
+        "type": "slider",
+        "min": 75,
+        "max": 140,
+        "value": 100,
+        "editable": true
+      },
+      "we_bottom_offset": {
+        "order": 4,
+        "text": "Отступ снизу под панель задач (%) / Taskbar Offset (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "value": 5,
+        "editable": true,
+        "fraction": true,
+        "precision": 2,
+        "step": 0.1
+      },
+      "we_dim": {
+        "order": 5,
+        "text": "Затемнение фона (%) / Background Dimming (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 80,
+        "value": 0,
+        "editable": true
+      },
+      "we_realistic": {
+        "order": 6,
+        "text": "Реалистично (сезон по календарю и сутки по часам) / Realistic (auto calendar & clock)",
+        "type": "bool",
+        "value": true
+      },
+      "we_season": {
+        "order": 7,
+        "text": "Время года / Season",
+        "type": "combo",
+        "value": "2",
+        "condition": "!we_realistic.value",
+        "options": [
+          {
+            "label": "Лето / Summer",
+            "value": "0"
+          },
+          {
+            "label": "Осень / Autumn",
+            "value": "1"
+          },
+          {
+            "label": "Зима / Winter",
+            "value": "2"
+          },
+          {
+            "label": "Весна / Spring",
+            "value": "3"
+          }
+        ]
+      },
+      "we_time_mode": {
+        "order": 8,
+        "text": "Сутки / Time of Day",
+        "type": "combo",
+        "value": "auto",
+        "condition": "!we_realistic.value",
+        "options": [
+          {
+            "label": "День / Day",
+            "value": "day"
+          },
+          {
+            "label": "Ночь / Night",
+            "value": "night"
+          },
+          {
+            "label": "Авто (по часам) / Auto (clock)",
+            "value": "auto"
+          }
+        ]
+      },
+      "we_precip": {
+        "order": 9,
+        "text": "Погода: Снег / Дождь (Precipitation)",
+        "type": "bool",
+        "value": false
+      },
+      "we_peds": {
+        "order": 10,
+        "text": "Прохожие / Pedestrians",
+        "type": "slider",
+        "min": 0,
+        "max": 60,
+        "value": 26,
+        "editable": true
+      },
+      "we_smokers": {
+        "order": 11,
+        "text": "Курящие / Smokers",
+        "type": "slider",
+        "min": 0,
+        "max": 30,
+        "value": 13,
+        "editable": true
+      },
+      "we_cars": {
+        "order": 12,
+        "text": "Авто (поток) / Car Traffic",
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "value": 10,
+        "editable": true
+      },
+      "we_riders": {
+        "order": 13,
+        "text": "Вело и самокаты / Bikes & Scooters",
+        "type": "slider",
+        "min": 0,
+        "max": 15,
+        "value": 4,
+        "editable": true
+      },
+      "we_crt": {
+        "order": 14,
+        "text": "CRT (сканлайны) / CRT Scanlines",
+        "type": "bool",
+        "value": true
+      },
+      "we_track": {
+        "order": 15,
+        "text": "Музыка (YM2612 + SN76489) / FM Track",
+        "type": "combo",
+        "value": "-1",
+        "options": [
+          {
+            "label": "ВЫКЛ / Off",
+            "value": "-1"
+          },
+          {
+            "label": "ТРЕК 1: АВРАЛ",
+            "value": "0"
+          },
+          {
+            "label": "ТРЕК 2: СМЕНА",
+            "value": "1"
+          },
+          {
+            "label": "ТРЕК 3: СЕССИЯ",
+            "value": "2"
+          },
+          {
+            "label": "ТРЕК 4: ЛАБА",
+            "value": "3"
+          },
+          {
+            "label": "ТРЕК 5: КУРСОВАЯ",
+            "value": "4"
+          },
+          {
+            "label": "ТРЕК 6: ДИПЛОМ",
+            "value": "5"
+          },
+          {
+            "label": "ТРЕК 7: ПЕРЕГРУЗКА",
+            "value": "6"
+          },
+          {
+            "label": "ТРЕК 8: ЧУГУН",
+            "value": "7"
+          },
+          {
+            "label": "ТРЕК 9: МАЛЕНЬКИЙ",
+            "value": "8"
+          },
+          {
+            "label": "ТРЕК 10: СОЛНЦЕ",
+            "value": "9"
+          },
+          {
+            "label": "ТРЕК 11: ГОРОД",
+            "value": "10"
+          },
+          {
+            "label": "ТРЕК 12: ПОЛЬКА",
+            "value": "11"
+          },
+          {
+            "label": "ТРЕК 13: ОПАСНОСТЬ",
+            "value": "12"
+          },
+          {
+            "label": "ТРЕК 14: ОБЩАГА",
+            "value": "13"
+          }
+        ]
+      },
+      "we_volume": {
+        "order": 16,
+        "text": "Громкость музыки (%) / Music Volume (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 100,
+        "editable": true
+      }
+    }
   }
 }
