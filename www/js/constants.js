@@ -69,6 +69,19 @@ const SEASONS = [
   { id: 'spring', label: 'СЕЗОН: ВЕСНА' }
 ];
 
+const WEATHER_MODES = [
+  { id: 'clear',    label: 'ЯСНО' },
+  { id: 'cloudy',   label: 'ОБЛАЧНО' },
+  { id: 'overcast', label: 'ПАСМУРНО' },
+  { id: 'fog',      label: 'ТУМАН' },
+  { id: 'rain',     label: 'ДОЖДЬ' },
+  { id: 'snow',     label: 'СНЕГ' },
+  { id: 'blizzard', label: 'МЕТЕЛЬ' },
+  { id: 'storm',    label: 'ГРОЗА' }
+];
+const MPEI_COORDS = { lat: 55.755, lon: 37.708 };
+const LIVE_WEATHER_CACHE_KEY = 'mpei_live_weather_cache_v1';
+
 // 3 верхних этажа окон + широкий первый этаж
 const WIN_H = 20;
 const FLOOR_YS = [117, 146, 175];

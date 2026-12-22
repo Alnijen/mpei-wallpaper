@@ -7,9 +7,12 @@ const weBridge = {
   scene: null,
   paused: false,
   fpsLimit: 0,
-  realistic: false,
+  syncMode: 'mpei',
   manualSeason: 2,
   manualTimeMode: 'auto',
+  manualWeather: 'clear',
+  customLat: '55.755',
+  customLon: '37.708',
   pendingUserProps: null,
   rafId: null,
   lastTime: 0,
@@ -37,36 +40,60 @@ function applyWallpaperUserProperties(scene, properties) {
     if (Number.isFinite(v)) scene.setBgDimPct(v);
   }
 
-  let timeOrSeasonTouched = false;
-  if (properties.we_realistic && properties.we_realistic.value !== undefined) {
-    weBridge.realistic = Boolean(properties.we_realistic.value);
-    timeOrSeasonTouched = true;
+  let coordsTouched = false;
+  if (properties.we_lat && properties.we_lat.value !== undefined) {
+    weBridge.customLat = String(properties.we_lat.value);
+    coordsTouched = true;
+  }
+  if (properties.we_lon && properties.we_lon.value !== undefined) {
+    weBridge.customLon = String(properties.we_lon.value);
+    coordsTouched = true;
+  }
+  if (coordsTouched) {
+    scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
+  }
+
+  let envTouched = false;
+  if (properties.we_sync_mode && properties.we_sync_mode.value !== undefined) {
+    weBridge.syncMode = String(properties.we_sync_mode.value);
+    envTouched = true;
+  } else if (properties.we_realistic && properties.we_realistic.value !== undefined) {
+    weBridge.syncMode = Boolean(properties.we_realistic.value) ? 'mpei' : 'manual';
+    envTouched = true;
   }
   if (properties.we_season && properties.we_season.value !== undefined) {
     const v = parseInt(properties.we_season.value, 10);
     if (Number.isFinite(v)) {
       weBridge.manualSeason = v;
-      timeOrSeasonTouched = true;
+      envTouched = true;
     }
   }
   if (properties.we_time_mode && properties.we_time_mode.value !== undefined) {
     weBridge.manualTimeMode = String(properties.we_time_mode.value);
-    timeOrSeasonTouched = true;
+    envTouched = true;
+  }
+  if (properties.we_weather && properties.we_weather.value !== undefined) {
+    weBridge.manualWeather = String(properties.we_weather.value);
+    envTouched = true;
+  } else if (properties.we_precip && properties.we_precip.value !== undefined) {
+    const on = Boolean(properties.we_precip.value);
+    weBridge.manualWeather = on ? (weBridge.manualSeason === 2 ? 'snow' : 'rain') : 'clear';
+    envTouched = true;
   }
 
-  if (timeOrSeasonTouched) {
-    if (weBridge.realistic || weBridge.manualTimeMode === 'realistic') {
-      scene.setTimeMode('realistic');
+  if (envTouched) {
+    if (weBridge.syncMode === 'mpei') {
+      scene.setTimeMode('realistic_mpei');
+    } else if (weBridge.syncMode === 'custom') {
+      scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
+      scene.setTimeMode('realistic_custom');
     } else {
       scene.setSeason(weBridge.manualSeason);
       if (weBridge.manualTimeMode === 'day') scene.setNight(false);
       else if (weBridge.manualTimeMode === 'night') scene.setNight(true);
       else scene.setTimeMode('auto');
+      scene.setWeather(weBridge.manualWeather);
     }
-  }
-
-  if (properties.we_precip && properties.we_precip.value !== undefined) {
-    scene.setPrecip(Boolean(properties.we_precip.value));
   }
   if (properties.we_peds && properties.we_peds.value !== undefined) {
     scene.setMaxPeds(Number(properties.we_peds.value));
@@ -83,8 +110,14 @@ function applyWallpaperUserProperties(scene, properties) {
   if (properties.we_crt && properties.we_crt.value !== undefined) {
     scene.setCrt(Boolean(properties.we_crt.value));
   }
+  if (properties.we_show_temp && properties.we_show_temp.value !== undefined) {
+    scene.setShowClockTemp(Boolean(properties.we_show_temp.value));
+  }
   if (properties.we_volume && properties.we_volume.value !== undefined) {
     scene.setMusicVolumePct(Number(properties.we_volume.value));
+  }
+  if (properties.we_sfx && properties.we_sfx.value !== undefined) {
+    scene.setSfxEnabled(Boolean(properties.we_sfx.value));
   }
   if (properties.we_track && properties.we_track.value !== undefined) {
     const t = parseInt(properties.we_track.value, 10);

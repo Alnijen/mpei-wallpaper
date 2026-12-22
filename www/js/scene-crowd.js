@@ -267,7 +267,7 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
       ctx.fillRect(x + dir * 3, cigY, 1, 1);
     }
 
-    if (!isFleeing && !isStunned && this.isPrecip && !isWinter) {
+    if (!isFleeing && !isStunned && this.isRain) {
       if (p.hasUmbrella === undefined) {
         p.hasUmbrella = Math.random() < 0.78;
         const uCols = ['#1e293b', '#dc2626', '#2563eb', '#6d28d9', '#0f766e', '#be185d', '#334155'];
@@ -857,6 +857,7 @@ _drawDroppedVehicle(ctx, dv) {
         g.visible = true;
       } else {
         g.phase = (g.phase || 0) + dt * 9.5;
+        if (Math.abs(dx) > 0.3) g.dir = dx >= 0 ? 1 : -1;
         g.x += (dx / dist) * 24 * dt;
         g.y += (dy / dist) * 24 * dt;
         g.visible = true;
@@ -949,19 +950,36 @@ _drawDroppedVehicle(ctx, dv) {
     }
 
     // Голова, светло-каштановые волосы (шатенка) и розовый бантик/шапочка
+    // При ходьбе всегда смотрит строго по направлению движения (dir), а стоя на месте или танцуя — в кадр
     const hairMain = '#8f5d38';
     const hairLight = '#a97148';
+    const faceDir = (customState && customState.dir !== undefined) ? (customState.dir >= 0 ? 1 : -1) : (g.dir >= 0 ? 1 : -1);
+    const sideProfile = isWalking && !isDancing && !happy && !isFleeing;
     ctx.fillStyle = '#fbd3a8';
     ctx.fillRect(x - 1, y - 9, 3, 2);
-    ctx.fillStyle = hairMain;
-    ctx.fillRect(x - 2, y - 9, 1, 3);
-    ctx.fillRect(x + 2, y - 9, 1, 3);
-    ctx.fillStyle = hairLight;
-    ctx.fillRect(x - 2, y - 9, 1, 1);
-    ctx.fillStyle = isWinter ? '#f9a8d4' : hairLight;
-    ctx.fillRect(x - 1, y - 10, 3, 1);
-    ctx.fillStyle = '#fb7185';
-    ctx.fillRect(x + 1, y - 10, 1, 1);
+    if (sideProfile) {
+      const backX = faceDir > 0 ? x - 2 : x + 2;
+      const backEdgeX = faceDir > 0 ? x - 1 : x + 1;
+      ctx.fillStyle = hairMain;
+      ctx.fillRect(backX, y - 9, 1, 3);
+      ctx.fillRect(backEdgeX, y - 9, 1, 2);
+      ctx.fillStyle = hairLight;
+      ctx.fillRect(backX, y - 9, 1, 1);
+      ctx.fillStyle = isWinter ? '#f9a8d4' : hairLight;
+      ctx.fillRect(x - 1, y - 10, 3, 1);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(backEdgeX, y - 10, 1, 1);
+    } else {
+      ctx.fillStyle = hairMain;
+      ctx.fillRect(x - 2, y - 9, 1, 3);
+      ctx.fillRect(x + 2, y - 9, 1, 3);
+      ctx.fillStyle = hairLight;
+      ctx.fillRect(x - 2, y - 9, 1, 1);
+      ctx.fillStyle = isWinter ? '#f9a8d4' : hairLight;
+      ctx.fillRect(x - 1, y - 10, 3, 1);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(x + 1, y - 10, 1, 1);
+    }
 
     if (isFleeing) {
       ctx.fillStyle = '#ffffff';
@@ -969,7 +987,7 @@ _drawDroppedVehicle(ctx, dv) {
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(x, y - 16, 1, 3);
       ctx.fillRect(x, y - 12, 1, 1);
-    } else if (!happy && !isDancing && this.isPrecip && !isWinter) {
+    } else if (!happy && !isDancing && this.isRain) {
       ctx.fillStyle = '#94a3b8';
       ctx.fillRect(x, y - 11, 1, 4);
       ctx.fillStyle = '#ec4899';
@@ -1203,7 +1221,7 @@ _drawDroppedVehicle(ctx, dv) {
       pinkMember = {
         isPink: true,
         lag: pinkLag,
-        latY: -1.5,
+        latY: 2.2,
         x: 0,
         y: 290,
         phase: Math.random() * 6,
@@ -1364,7 +1382,10 @@ _drawDroppedVehicle(ctx, dv) {
     if (!cg.soloCart && !this.pinkGirl.fleeing) {
       const pPosNow = this._evalCartPath(pts, cg.dist);
       if (!this.pinkGirl.joinedCart && !this.pinkGirl.returningHome && !cg.pinkJoinDecided) {
-        const nearSpot = (cg.dir === 1 && pPosNow.x >= 186) || (cg.dir === -1 && pPosNow.x <= 206 && pPosNow.y >= 270);
+        const joinLag = Math.min(cg.maxLag - 1, 13);
+        const slotNow = this._evalCartPath(pts, Math.max(0, cg.dist - joinLag));
+        // Подключается ровно когда её место в колонне подходит к (199, 272) — без пробежки назад и резкого разворота
+        const nearSpot = (cg.dir === 1 && slotNow.x >= 188) || (cg.dir === -1 && slotNow.x <= 204 && slotNow.y >= 269);
         if (nearSpot) {
           cg.pinkJoinDecided = true;
           if (Math.random() < 0.5) {
@@ -1373,8 +1394,8 @@ _drawDroppedVehicle(ctx, dv) {
             cg.pinkMember = {
               isPink: true,
               joiningRun: true,
-              lag: Math.min(cg.maxLag - 1, 13),
-              latY: -1.5,
+              lag: joinLag,
+              latY: 2.2,
               x: this.pinkGirl.x,
               y: this.pinkGirl.y,
               phase: 0,
@@ -1542,6 +1563,7 @@ _drawDroppedVehicle(ctx, dv) {
           cg.pinkMember.joiningRun = false;
         } else {
           const catchSp = cg.speed + 15;
+          if (Math.abs(dx) > 0.3) cg.pinkMember.dir = dx >= 0 ? 1 : -1;
           cg.pinkMember.x += (dx / dist) * catchSp * dt;
           cg.pinkMember.y += (dy / dist) * catchSp * dt;
           cg.pinkMember.moving = true;
@@ -1597,6 +1619,7 @@ _drawDroppedVehicle(ctx, dv) {
           fn: () => this._drawPinkGirl(ctx, {
             x: pm.x + (isDancing ? (pm.danceSwayX || 0) : 0),
             y: pm.y,
+            dir: pm.dir,
             moving: !isDancing && pm.moving,
             phase: pm.phase,
             dancing: isDancing,
@@ -1653,12 +1676,16 @@ _drawDroppedVehicle(ctx, dv) {
     if (cg.pinkMember) {
       const pm = cg.pinkMember;
       if (pm.joiningRun) {
+        const zY = (isVisibleS(cg.cartDist) && Math.abs(pm.x - cPos.x) < 24 && pm.y >= cPos.y - 4)
+          ? Math.max(pm.y, cPos.y + 0.5)
+          : pm.y;
         items.push({
-          y: pm.y,
+          y: zY,
           fn: () => this._drawPinkGirl(ctx, {
             x: pm.x + (isDancing ? (pm.danceSwayX || 0) : 0),
             y: pm.y,
-            moving: !isDancing,
+            dir: pm.dir !== undefined ? pm.dir : cg.dir,
+            moving: !isDancing && !cg.crossPaused,
             phase: pm.phase,
             dancing: isDancing,
             danceTime: cg.danceTime,
@@ -1672,12 +1699,18 @@ _drawDroppedVehicle(ctx, dv) {
           const archNarrow = Math.max(0, Math.min(1, (gPos.y - 268) / 8));
           pm.x = gPos.x;
           pm.y = gPos.y + pm.latY * archNarrow;
+          const walkDir = Math.abs(gPos.dx) > 0.2 ? (gPos.dx >= 0 ? 1 : -1) : cg.dir;
+          pm.dir = walkDir;
+          const zY = (isVisibleS(cg.cartDist) && Math.abs(pm.x - cPos.x) < 24 && pm.y >= cPos.y - 4)
+            ? Math.max(pm.y, cPos.y + 0.5)
+            : pm.y;
           items.push({
-            y: pm.y,
+            y: zY,
             fn: () => this._drawPinkGirl(ctx, {
               x: pm.x + (isDancing ? (pm.danceSwayX || 0) : 0),
               y: pm.y,
-              moving: !isDancing,
+              dir: walkDir,
+              moving: !isDancing && !cg.crossPaused,
               phase: pm.phase,
               dancing: isDancing,
               danceTime: cg.danceTime,

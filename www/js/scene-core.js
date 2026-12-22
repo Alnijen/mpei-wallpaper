@@ -17,11 +17,17 @@ class MpeiDesktopWallpaper {
     this.seasonNameLabel = document.getElementById('seasonNameLabel');
     this.dayTimeNameLabel = document.getElementById('dayTimeNameLabel');
     this.weatherNameLabel = document.getElementById('weatherNameLabel');
-    this.precipBtnLabel = document.getElementById('precipBtnLabel');
     this.crtStateLabel = document.getElementById('crtStateLabel');
+    this.tempToggleBtn = document.getElementById('tempToggleBtn');
+    this.tempStateLabel = document.getElementById('tempStateLabel');
 
-    this.realisticModeBtn = document.getElementById('realisticModeBtn');
-    this.realisticStateLabel = document.getElementById('realisticStateLabel');
+    this.syncModeBtns = Array.from(document.querySelectorAll('[data-sync-mode]'));
+    this.syncModeLabel = document.getElementById('syncModeLabel');
+    this.customCoordsRow = document.getElementById('customCoordsRow');
+    this.coordPresetBtns = Array.from(document.querySelectorAll('[data-coord]'));
+    this.latInput = document.getElementById('latInput');
+    this.lonInput = document.getElementById('lonInput');
+    this.liveWeatherStatus = document.getElementById('liveWeatherStatus');
 
     this.pedRange = document.getElementById('pedRange');
     this.pedInput = document.getElementById('pedInput');
@@ -50,7 +56,7 @@ class MpeiDesktopWallpaper {
 
     this.seasonBtns = Array.from(document.querySelectorAll('[data-season]'));
     this.nightBtns  = Array.from(document.querySelectorAll('[data-night]'));
-    this.precipBtns = Array.from(document.querySelectorAll('[data-precip]'));
+    this.weatherBtns = Array.from(document.querySelectorAll('[data-weather]'));
 
     this.aspectIdx = 0; // 0 = 16:9, 1 = 16:10, 2 = 21:9, ...
     this.autoAspect = true;
@@ -67,9 +73,21 @@ class MpeiDesktopWallpaper {
 
     this.seasonIdx = 2; // Зима по умолчанию
     this.isNight = false;
-    this.timeMode = 'manual'; // 'manual' | 'auto' | 'realistic'
+    this.timeMode = 'manual'; // 'manual' | 'auto' | 'realistic_mpei' | 'realistic_custom'
     this.realClockCheckTimer = 0;
-    this.isPrecip = false;
+    this.weatherType = 'clear'; // 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' | 'blizzard' | 'storm'
+    this.customLat = MPEI_COORDS.lat;
+    this.customLon = MPEI_COORDS.lon;
+    this.realTempC = null;
+    this.realCloudCover = null;
+    this.realIsDay = null;
+    this.realUtcOffsetSec = null;
+    this.realWeatherFetchedAt = 0;
+    this.realWeatherKey = '';
+    this._weatherFetchInFlight = false;
+    this.lightningFlash = 0;
+    this.nextLightningTimer = 11 + Math.random() * 12;
+    this.showClockTemp = true;
     this.crtEnabled = true;
 
     this.pinkGirl = { x: 199, y: 272, jumpY: 0, jumpVy: 0, squeakTimer: 0, heartY: 0, joinedCart: false };
@@ -79,6 +97,9 @@ class MpeiDesktopWallpaper {
 
     this._loadPrefs();
     this._updateAutoTimeAndSeason(false);
+    if (this.isRealisticMode()) {
+      this._fetchRealWeather(false);
+    }
     this._applyAspectGeometry();
 
     this.weatherDrops = Array.from({ length: 220 }, () => ({
@@ -147,6 +168,8 @@ class MpeiDesktopWallpaper {
     this.unifiedMusicBtns = Array.from(document.querySelectorAll('[data-umusic]'));
     this.musicVolRange = document.getElementById('musicVolRange');
     this.musicVolInput = document.getElementById('musicVolInput');
+    this.sfxToggleBtn = document.getElementById('sfxToggleBtn');
+    this.sfxStateLabel = document.getElementById('sfxStateLabel');
 
     try {
       const raw = localStorage.getItem(AUDIO_PREFS_KEY);
@@ -156,6 +179,7 @@ class MpeiDesktopWallpaper {
           this.audio.trackIndex = p.trackIndex;
         }
         if (Number.isFinite(p.musicVolume)) this.audio.setMusicVolume(p.musicVolume);
+        if (typeof p.sfxEnabled === 'boolean') this.audio.setSfxEnabled(p.sfxEnabled);
       }
     } catch (e) {}
 
@@ -163,7 +187,8 @@ class MpeiDesktopWallpaper {
       try {
         localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
           trackIndex: this.audio.trackIndex,
-          musicVolume: this.audio.musicVolume
+          musicVolume: this.audio.musicVolume,
+          sfxEnabled: this.audio.sfxEnabled
         }));
       } catch (e) {}
     };
@@ -176,6 +201,9 @@ class MpeiDesktopWallpaper {
       if (this.musicOffChip) {
         this.musicOffChip.classList.toggle('is-active', !musicOn);
       }
+      if (this.sfxStateLabel) {
+        this.sfxStateLabel.textContent = this.audio.sfxEnabled ? 'ВКЛ' : 'ВЫКЛ';
+      }
       const volPct = String(Math.round((this.audio.musicVolume ?? 1) * 100));
       if (this.musicVolRange) this.musicVolRange.value = volPct;
       if (this.musicVolInput) this.musicVolInput.value = volPct;
@@ -184,6 +212,14 @@ class MpeiDesktopWallpaper {
         b.classList.toggle('is-active', musicOn && idx === this.audio.trackIndex);
       });
     };
+
+    if (this.sfxToggleBtn) {
+      this.sfxToggleBtn.addEventListener('click', () => {
+        const nextVal = !this.audio.sfxEnabled;
+        this.setSfxEnabled(nextVal);
+        if (nextVal) this.audio.playUiClick();
+      });
+    }
 
     if (this.musicOffChip) {
       this.musicOffChip.addEventListener('click', () => {
@@ -228,6 +264,13 @@ class MpeiDesktopWallpaper {
     const clamped = Math.max(0, Math.min(100, Math.round(Number(pct))));
     if (!Number.isFinite(clamped)) return;
     this.audio.setMusicVolume(clamped / 100);
+    if (this._syncMusicUI) this._syncMusicUI();
+    if (this._saveAudioPrefs) this._saveAudioPrefs();
+  }
+
+  setSfxEnabled(flag) {
+    if (!this.audio) return;
+    this.audio.setSfxEnabled(Boolean(flag));
     if (this._syncMusicUI) this._syncMusicUI();
     if (this._saveAudioPrefs) this._saveAudioPrefs();
   }
@@ -323,10 +366,19 @@ class MpeiDesktopWallpaper {
         this.seasonIdx = p.seasonIdx;
       }
       if (typeof p.isNight === 'boolean') this.isNight = p.isNight;
-      if (p.timeMode === 'manual' || p.timeMode === 'auto' || p.timeMode === 'realistic') {
+      if (p.timeMode === 'realistic') {
+        this.timeMode = 'realistic_mpei';
+      } else if (p.timeMode === 'manual' || p.timeMode === 'auto' || p.timeMode === 'realistic_mpei' || p.timeMode === 'realistic_custom') {
         this.timeMode = p.timeMode;
       }
-      if (typeof p.isPrecip === 'boolean') this.isPrecip = p.isPrecip;
+      if (typeof p.weatherType === 'string' && WEATHER_MODES.some(w => w.id === p.weatherType)) {
+        this.weatherType = p.weatherType;
+      } else if (typeof p.isPrecip === 'boolean' && p.isPrecip) {
+        this.weatherType = SEASONS[this.seasonIdx].id === 'winter' ? 'snow' : 'rain';
+      }
+      if (Number.isFinite(p.customLat)) this.customLat = Math.max(-90, Math.min(90, Math.round(p.customLat * 1000) / 1000));
+      if (Number.isFinite(p.customLon)) this.customLon = Math.max(-180, Math.min(180, Math.round(p.customLon * 1000) / 1000));
+      if (typeof p.showClockTemp === 'boolean') this.showClockTemp = p.showClockTemp;
       if (typeof p.crtEnabled === 'boolean') this.crtEnabled = p.crtEnabled;
       if (Number.isFinite(p.maxPeds)) this.maxPeds = Math.max(0, Math.min(60, Math.round(p.maxPeds)));
       if (Number.isFinite(p.smokerCount)) this.smokerCount = Math.max(0, Math.min(30, Math.round(p.smokerCount)));
@@ -346,7 +398,11 @@ class MpeiDesktopWallpaper {
         seasonIdx: this.seasonIdx,
         isNight: this.isNight,
         timeMode: this.timeMode,
+        weatherType: this.weatherType,
         isPrecip: this.isPrecip,
+        customLat: this.customLat,
+        customLon: this.customLon,
+        showClockTemp: this.showClockTemp,
         crtEnabled: this.crtEnabled,
         maxPeds: this.maxPeds,
         smokerCount: this.smokerCount,
@@ -356,16 +412,106 @@ class MpeiDesktopWallpaper {
     } catch (e) {}
   }
 
-  _computeCalendarSeasonIdx(date) {
-    const m = date.getMonth(); // 0 = янв .. 11 = дек
+  isRealisticMode() {
+    return this.timeMode === 'realistic' || this.timeMode === 'realistic_mpei' || this.timeMode === 'realistic_custom';
+  }
+
+  get isRain() {
+    return this.weatherType === 'rain' || this.weatherType === 'storm';
+  }
+
+  get isFog() {
+    return this.weatherType === 'fog';
+  }
+
+  get isBlizzard() {
+    return this.weatherType === 'blizzard';
+  }
+
+  get isSnow() {
+    return this.weatherType === 'snow' || this.weatherType === 'blizzard';
+  }
+
+  get isStorm() {
+    return this.weatherType === 'storm';
+  }
+
+  get isOvercast() {
+    return this.weatherType === 'overcast' || this.isFog || this.isRain || this.isSnow;
+  }
+
+  get isPrecip() {
+    return this.isRain || this.isSnow;
+  }
+
+  set isPrecip(flag) {
+    this.weatherType = flag ? (this.season === 'winter' ? 'snow' : 'rain') : 'clear';
+  }
+
+  getCloudDensity() {
+    if (this.isFog) {
+      if (this.isRealisticMode() && Number.isFinite(this.realCloudCover)) {
+        return Math.max(0.35, Math.min(0.65, this.realCloudCover / 100));
+      }
+      return 0.52;
+    }
+    if (this.isRealisticMode() && Number.isFinite(this.realCloudCover)) {
+      const raw = this.realCloudCover / 100;
+      if (this.isOvercast) {
+        return Math.max(0.86, Math.min(1.0, raw));
+      }
+      if (this.weatherType === 'cloudy') {
+        return Math.max(0.45, Math.min(0.78, raw));
+      }
+      if (this.realCloudCover < 8) return 0;
+      return Math.max(0.12, Math.min(0.35, raw));
+    }
+    if (this.weatherType === 'clear') return 0.34;
+    if (this.weatherType === 'cloudy') return 0.68;
+    return 1.0;
+  }
+
+  getActiveCoords() {
+    if (this.timeMode === 'realistic_custom') {
+      return { lat: this.customLat, lon: this.customLon };
+    }
+    return MPEI_COORDS;
+  }
+
+  getLocationDate() {
+    if (this.isRealisticMode()) {
+      const coords = this.getActiveCoords();
+      const offsetSec = Number.isFinite(this.realUtcOffsetSec)
+        ? this.realUtcOffsetSec
+        : (this.timeMode === 'realistic_custom' ? Math.round(coords.lon / 15) * 3600 : 10800);
+      const d = new Date(Date.now() + offsetSec * 1000);
+      return {
+        month: d.getUTCMonth(),
+        hours: d.getUTCHours(),
+        minutes: d.getUTCMinutes(),
+        seconds: d.getUTCSeconds()
+      };
+    }
+    const d = new Date();
+    return {
+      month: d.getMonth(),
+      hours: d.getHours(),
+      minutes: d.getMinutes(),
+      seconds: d.getSeconds()
+    };
+  }
+
+  _computeCalendarSeasonIdx(month, lat = MPEI_COORDS.lat) {
+    // Для Южного полушария (например, Австралия, lat < 0) сезоны зеркально инвертируются
+    const m = lat < 0 ? ((month + 6) % 12) : month;
     if (m === 11 || m === 0 || m === 1) return 2; // Зима
     if (m >= 2 && m <= 4) return 3;               // Весна
     if (m >= 5 && m <= 7) return 0;               // Лето
     return 1;                                     // Осень
   }
 
-  _computeAutoNight(date, seasonId) {
-    const mins = date.getHours() * 60 + date.getMinutes();
+  _computeAutoNight(locDate, seasonId) {
+    const mins = locDate.hours * 60 + locDate.minutes;
     if (seasonId === 'summer') {
       return mins >= 21 * 60 + 30 || mins < 3 * 60 + 30; // 21:30 – 03:30
     }
@@ -378,13 +524,126 @@ class MpeiDesktopWallpaper {
     return mins >= 16 * 60 + 30 || mins < 8 * 60 + 30;   // Зима: 16:30 – 08:30
   }
 
+  _mapOpenMeteoWeather(code, cloudCover, rain, snowfall, precip, windSpeed = 0) {
+    const c = Number(code);
+    if (c === 95 || c === 96 || c === 99) return 'storm';
+    const isSnowCode = c === 71 || c === 73 || c === 75 || c === 77 || c === 85 || c === 86;
+    if (isSnowCode || (snowfall > 0.05 && snowfall >= rain)) {
+      if (c === 75 || c === 86 || snowfall >= 1.5 || windSpeed >= 24) return 'blizzard';
+      return 'snow';
+    }
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || rain > 0.05 || precip > 0.12) return 'rain';
+    if (c === 45 || c === 48) return 'fog';
+    if (c === 3 || cloudCover >= 75) return 'overcast';
+    if (c === 1 || c === 2 || cloudCover >= 30) return 'cloudy';
+    return 'clear';
+  }
+
+  _applyRealWeatherPayload(payload, key) {
+    if (!payload || !this.isRealisticMode()) return;
+    this.realWeatherKey = key;
+    this.realWeatherFetchedAt = payload.fetchedAt || Date.now();
+    this.realTempC = Number.isFinite(payload.tempC) ? payload.tempC : null;
+    this.realCloudCover = Number.isFinite(payload.cloudCover) ? payload.cloudCover : null;
+    this.realIsDay = typeof payload.isDay === 'boolean' ? payload.isDay : null;
+    this.realUtcOffsetSec = Number.isFinite(payload.utcOffsetSec) ? payload.utcOffsetSec : null;
+    if (payload.weatherType && WEATHER_MODES.some(w => w.id === payload.weatherType)) {
+      this.weatherType = payload.weatherType;
+    }
+    this._updateAutoTimeAndSeason(true);
+    if (this.skyOverscan !== undefined) {
+      this.skyOverscan = this._getSkyCanvas();
+    }
+    if (this._syncEnvUI) this._syncEnvUI();
+  }
+
+  _fetchRealWeather(force = false) {
+    if (!this.isRealisticMode() || typeof fetch !== 'function') return;
+    const coords = this.getActiveCoords();
+    const lat = Math.round(coords.lat * 1000) / 1000;
+    const lon = Math.round(coords.lon * 1000) / 1000;
+    const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+    const TTL_MS = 20 * 60 * 1000; // Обновление раз в 20 минут
+
+    // 1. Проверяем локальный кэш для мгновенного отображения при старте
+    if (!force && this.realWeatherKey !== key) {
+      try {
+        const raw = localStorage.getItem(LIVE_WEATHER_CACHE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached && cached.key === key && (Date.now() - cached.fetchedAt) < TTL_MS) {
+            this._applyRealWeatherPayload(cached, key);
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!force && this.realWeatherKey === key && (Date.now() - this.realWeatherFetchedAt) < TTL_MS) {
+      return;
+    }
+    if (this._weatherFetchInFlight) return;
+    this._weatherFetchInFlight = true;
+    this.realWeatherFetchedAt = Date.now(); // защита от спама при отсутствии сети
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      '&current=temperature_2m,weather_code,is_day,cloud_cover,precipitation,rain,snowfall,wind_speed_10m&timezone=auto';
+
+    let timerId = null;
+    let fetchOpts = {};
+    if (typeof AbortController === 'function') {
+      const ctrl = new AbortController();
+      fetchOpts = { signal: ctrl.signal };
+      timerId = setTimeout(() => ctrl.abort(), 8000);
+    }
+
+    fetch(url, fetchOpts)
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.current) return;
+        const cur = data.current;
+        const wType = this._mapOpenMeteoWeather(
+          cur.weather_code,
+          Number(cur.cloud_cover) || 0,
+          Number(cur.rain) || 0,
+          Number(cur.snowfall) || 0,
+          Number(cur.precipitation) || 0,
+          Number(cur.wind_speed_10m) || 0
+        );
+        const payload = {
+          key,
+          fetchedAt: Date.now(),
+          tempC: Number.isFinite(Number(cur.temperature_2m)) ? Number(cur.temperature_2m) : null,
+          cloudCover: Number.isFinite(Number(cur.cloud_cover)) ? Number(cur.cloud_cover) : null,
+          isDay: cur.is_day === 1 ? true : (cur.is_day === 0 ? false : null),
+          utcOffsetSec: Number.isFinite(Number(data.utc_offset_seconds)) ? Number(data.utc_offset_seconds) : null,
+          weatherType: wType
+        };
+        try {
+          localStorage.setItem(LIVE_WEATHER_CACHE_KEY, JSON.stringify(payload));
+        } catch (e) {}
+        // Применяем только если пользователь всё ещё на тех же координатах и в реалистичном режиме
+        const curCoords = this.getActiveCoords();
+        const curKey = `${curCoords.lat.toFixed(2)},${curCoords.lon.toFixed(2)}`;
+        if (this.isRealisticMode() && curKey === key) {
+          this._applyRealWeatherPayload(payload, key);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (timerId) clearTimeout(timerId);
+        this._weatherFetchInFlight = false;
+      });
+  }
+
   _updateAutoTimeAndSeason(refreshSky = true) {
     if (this.timeMode === 'manual') return false;
-    const now = new Date();
+    const locDate = this.getLocationDate();
+    const coords = this.getActiveCoords();
     let changed = false;
 
-    if (this.timeMode === 'realistic') {
-      const calSeason = this._computeCalendarSeasonIdx(now);
+    if (this.isRealisticMode()) {
+      const calSeason = this._computeCalendarSeasonIdx(locDate.month, coords.lat);
       if (this.seasonIdx !== calSeason) {
         this.seasonIdx = calSeason;
         if (this.season === 'winter') {
@@ -392,12 +651,17 @@ class MpeiDesktopWallpaper {
           if (this.cars) this.cars = this.cars.filter(c => c.pal.bodyType !== 'moto');
           if (this.sideCars) this.sideCars = this.sideCars.filter(sc => sc.pal.bodyType !== 'moto');
           if (this.distantCars) this.distantCars = this.distantCars.filter(dc => dc.pal.bodyType !== 'moto');
+        } else if (!this.isSnow && this.tram && this.tram.isSweeper) {
+          this.tram = null;
+          this.tramSpawnTimer = 1.2;
         }
         changed = true;
       }
     }
 
-    const wantNight = this._computeAutoNight(now, SEASONS[this.seasonIdx].id);
+    const wantNight = (this.isRealisticMode() && typeof this.realIsDay === 'boolean')
+      ? !this.realIsDay
+      : this._computeAutoNight(locDate, SEASONS[this.seasonIdx].id);
     if (this.isNight !== wantNight) {
       this.isNight = wantNight;
       changed = true;
@@ -562,19 +826,19 @@ class MpeiDesktopWallpaper {
   }
 
   _getSkyCanvas() {
-    const key = `${this.viewW}x${this.viewH}_p${this.padY}_${this.season}_${this.isNight ? 'night' : 'day'}_${this.isPrecip ? 'precip' : 'clear'}`;
+    const key = `${this.viewW}x${this.viewH}_p${this.padY}_${this.season}_${this.isNight ? 'night' : 'day'}_${this.weatherType}`;
     if (!this.skyCaches[key]) {
       const cacheKeys = Object.keys(this.skyCaches);
       if (cacheKeys.length >= 6) {
         delete this.skyCaches[cacheKeys[0]];
       }
-      this.skyCaches[key] = this._createSkyBackdrop(this.season, this.isNight, this.isPrecip);
+      this.skyCaches[key] = this._createSkyBackdrop(this.season, this.isNight, this.weatherType);
     }
     return this.skyCaches[key];
   }
 
   setSeason(idx) {
-    if (this.timeMode === 'realistic') {
+    if (this.isRealisticMode()) {
       this.timeMode = 'auto';
     }
     this.seasonIdx = ((idx % SEASONS.length) + SEASONS.length) % SEASONS.length;
@@ -583,6 +847,9 @@ class MpeiDesktopWallpaper {
       if (this.cars) this.cars = this.cars.filter(c => c.pal.bodyType !== 'moto');
       if (this.sideCars) this.sideCars = this.sideCars.filter(sc => sc.pal.bodyType !== 'moto');
       if (this.distantCars) this.distantCars = this.distantCars.filter(dc => dc.pal.bodyType !== 'moto');
+    } else if (!this.isSnow && this.tram && this.tram.isSweeper) {
+      this.tram = null;
+      this.tramSpawnTimer = 1.2;
     }
     if (this.timeMode === 'auto') {
       this._updateAutoTimeAndSeason(false);
@@ -601,22 +868,84 @@ class MpeiDesktopWallpaper {
   }
 
   setTimeMode(mode) {
-    this.timeMode = mode;
+    const normalized = mode === 'realistic' ? 'realistic_mpei' : mode;
+    if (this.timeMode !== normalized) {
+      this.timeMode = normalized;
+      if (!this.isRealisticMode()) {
+        this.realIsDay = null;
+        this.realCloudCover = null;
+      } else {
+        this.realIsDay = null;
+        this.realTempC = null;
+        this.realCloudCover = null;
+        this.realUtcOffsetSec = null;
+        this.realWeatherKey = '';
+      }
+    }
     this._updateAutoTimeAndSeason(false);
+    if (this.isRealisticMode()) {
+      this._fetchRealWeather(false);
+    }
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  setCustomCoords(latVal, lonVal) {
+    const lat = parseFloat(String(latVal).trim().replace(',', '.'));
+    const lon = parseFloat(String(lonVal).trim().replace(',', '.'));
+    let changed = false;
+    if (Number.isFinite(lat)) {
+      const cl = Math.max(-90, Math.min(90, Math.round(lat * 1000) / 1000));
+      if (this.customLat !== cl) { this.customLat = cl; changed = true; }
+    }
+    if (Number.isFinite(lon)) {
+      const cl = Math.max(-180, Math.min(180, Math.round(lon * 1000) / 1000));
+      if (this.customLon !== cl) { this.customLon = cl; changed = true; }
+    }
+    if (changed) {
+      this.realTempC = null;
+      this.realCloudCover = null;
+      this.realIsDay = null;
+      this.realUtcOffsetSec = null;
+      this.realWeatherKey = '';
+      if (this.timeMode === 'realistic_custom') {
+        this._updateAutoTimeAndSeason(false);
+        this._fetchRealWeather(true);
+        this.skyOverscan = this._getSkyCanvas();
+      }
+      this._syncEnvUI();
+      this._savePrefs();
+    }
+  }
+
+  setWeather(type) {
+    if (!WEATHER_MODES.some(w => w.id === type)) return;
+    if (this.isRealisticMode()) {
+      this.timeMode = 'auto';
+      this.realIsDay = null;
+      this.realCloudCover = null;
+    }
+    this.weatherType = type;
+    if (type !== 'storm') this.lightningFlash = 0;
     this.skyOverscan = this._getSkyCanvas();
     this._syncEnvUI();
     this._savePrefs();
   }
 
   setPrecip(flag) {
-    this.isPrecip = Boolean(flag);
-    this.skyOverscan = this._getSkyCanvas();
-    this._syncEnvUI();
-    this._savePrefs();
+    this.setWeather(flag ? (this.season === 'winter' ? 'snow' : 'rain') : 'clear');
   }
 
   setCrt(flag) {
     this.crtEnabled = Boolean(flag);
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  setShowClockTemp(flag) {
+    this.showClockTemp = Boolean(flag);
+    this._clockCacheKey = '';
     this._syncEnvUI();
     this._savePrefs();
   }
@@ -639,15 +968,17 @@ class MpeiDesktopWallpaper {
     if (show && isHidden) {
       this.settingsOpenedAt = now;
       this._armMenuClickGuard(500);
+      if (this.isRealisticMode()) this._syncLiveWeatherStatus();
     }
     this.settingsOverlay.classList.toggle('is-hidden', !show);
   }
 
   _syncEnvUI() {
     const isWinter = this.season === 'winter';
-    const precipWord = isWinter ? 'СНЕГ' : 'ДОЖДЬ';
-    const isReal = this.timeMode === 'realistic';
+    const isReal = this.isRealisticMode();
+    const isRealCustom = this.timeMode === 'realistic_custom';
     const isAuto = this.timeMode === 'auto';
+    const weatherMeta = WEATHER_MODES.find(w => w.id === this.weatherType) || WEATHER_MODES[0];
 
     this.seasonNameLabel.textContent = SEASONS[this.seasonIdx].label + (isReal ? ' (РЕАЛ)' : '');
     if (isReal || isAuto) {
@@ -655,16 +986,36 @@ class MpeiDesktopWallpaper {
     } else {
       this.dayTimeNameLabel.textContent = this.isNight ? 'СУТКИ: НОЧЬ' : 'СУТКИ: ДЕНЬ';
     }
-    this.weatherNameLabel.textContent = 'ПОГОДА: ' + (this.isPrecip ? precipWord : 'ЯСНО');
-    this.precipBtnLabel.textContent = precipWord;
+    this.weatherNameLabel.textContent = 'ПОГОДА: ' + weatherMeta.label + (isReal ? ' (РЕАЛ)' : '');
 
-    if (this.realisticStateLabel) {
-      this.realisticStateLabel.textContent = isReal ? 'ВКЛ' : 'ВЫКЛ';
-      this.realisticStateLabel.style.color = isReal ? '#8f1414' : '#1c1e22';
+    if (this.syncModeLabel) {
+      this.syncModeLabel.textContent = this.timeMode === 'realistic_mpei'
+        ? 'ПОГОДА И ВРЕМЯ: МЭИ (МСК)'
+        : (isRealCustom ? 'ПОГОДА И ВРЕМЯ: КООРДИНАТЫ' : 'ПОГОДА И ВРЕМЯ: ВРУЧНУЮ');
     }
+    if (this.syncModeBtns) {
+      this.syncModeBtns.forEach((b) => {
+        const m = b.getAttribute('data-sync-mode');
+        const active = (m === 'manual' && !isReal) || (m === 'mpei' && this.timeMode === 'realistic_mpei') || (m === 'custom' && isRealCustom);
+        b.classList.toggle('is-active', active);
+      });
+    }
+    if (this.customCoordsRow) {
+      this.customCoordsRow.style.display = isRealCustom ? 'flex' : 'none';
+    }
+    if (this.latInput && document.activeElement !== this.latInput) {
+      this.latInput.value = String(this.customLat);
+    }
+    if (this.lonInput && document.activeElement !== this.lonInput) {
+      this.lonInput.value = String(this.customLon);
+    }
+    this._syncLiveWeatherStatus();
 
     this.crtOverlay.classList.toggle('is-off', !this.crtEnabled);
     this.crtStateLabel.textContent = this.crtEnabled ? 'ВКЛ' : 'ВЫКЛ';
+    if (this.tempStateLabel) {
+      this.tempStateLabel.textContent = this.showClockTemp ? 'ВКЛ' : 'ВЫКЛ';
+    }
 
     this.seasonBtns.forEach((b) => {
       b.classList.toggle('is-active', parseInt(b.getAttribute('data-season'), 10) === this.seasonIdx);
@@ -674,9 +1025,11 @@ class MpeiDesktopWallpaper {
       const active = (isAuto || isReal) ? (v === 2) : ((v === 1) === this.isNight && v !== 2);
       b.classList.toggle('is-active', active);
     });
-    this.precipBtns.forEach((b) => {
-      b.classList.toggle('is-active', Boolean(parseInt(b.getAttribute('data-precip'), 10)) === this.isPrecip);
-    });
+    if (this.weatherBtns) {
+      this.weatherBtns.forEach((b) => {
+        b.classList.toggle('is-active', b.getAttribute('data-weather') === this.weatherType);
+      });
+    }
 
     if (this.pedRange) this.pedRange.value = String(this.maxPeds);
     if (this.pedInput) this.pedInput.value = String(this.maxPeds);
@@ -711,6 +1064,31 @@ class MpeiDesktopWallpaper {
       this.dimOverlay.style.opacity = String(this.bgDimPct / 100);
       this.dimOverlay.style.visibility = this.bgDimPct > 0 ? 'visible' : 'hidden';
     }
+  }
+
+  _syncLiveWeatherStatus() {
+    if (!this.liveWeatherStatus) return;
+    const isReal = this.isRealisticMode();
+    if (!isReal) {
+      this.liveWeatherStatus.style.display = 'none';
+      return;
+    }
+    const isRealCustom = this.timeMode === 'realistic_custom';
+    const weatherMeta = WEATHER_MODES.find(w => w.id === this.weatherType) || WEATHER_MODES[0];
+    const d = this.getLocationDate();
+    const timeStr =
+      String(d.hours).padStart(2, '0') + ':' +
+      String(d.minutes).padStart(2, '0') + ':' +
+      String(d.seconds).padStart(2, '0');
+    const locName = isRealCustom ? `${this.customLat}, ${this.customLon}` : 'МЭИ (Москва)';
+    if (Number.isFinite(this.realTempC)) {
+      const tInt = Math.round(this.realTempC);
+      const sign = tInt > 0 ? '+' : (tInt < 0 ? '-' : '');
+      this.liveWeatherStatus.textContent = `${locName}: ${sign}${Math.abs(tInt)}°C, ${weatherMeta.label.toLowerCase()} · ${timeStr}`;
+    } else {
+      this.liveWeatherStatus.textContent = `${locName}: ${timeStr} (загрузка погоды...)`;
+    }
+    this.liveWeatherStatus.style.display = 'block';
   }
 
   _bindControls() {
@@ -860,19 +1238,48 @@ class MpeiDesktopWallpaper {
         }
       });
     });
-    if (this.realisticModeBtn) {
-      this.realisticModeBtn.addEventListener('click', () => {
-        this.setTimeMode(this.timeMode === 'realistic' ? 'manual' : 'realistic');
+    if (this.syncModeBtns) {
+      this.syncModeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const m = btn.getAttribute('data-sync-mode');
+          if (m === 'mpei') this.setTimeMode('realistic_mpei');
+          else if (m === 'custom') this.setTimeMode('realistic_custom');
+          else this.setTimeMode('manual');
+        });
       });
     }
-    this.precipBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.setPrecip(parseInt(btn.getAttribute('data-precip'), 10) === 1);
+    if (this.latInput && this.lonInput) {
+      const applyCoords = () => this.setCustomCoords(this.latInput.value, this.lonInput.value);
+      this.latInput.addEventListener('change', applyCoords);
+      this.lonInput.addEventListener('change', applyCoords);
+    }
+    if (this.coordPresetBtns) {
+      this.coordPresetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const raw = btn.getAttribute('data-coord') || '';
+          const parts = raw.split(',');
+          if (parts.length === 2) {
+            this.setCustomCoords(parts[0], parts[1]);
+          }
+        });
       });
-    });
+    }
+    if (this.weatherBtns) {
+      this.weatherBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const w = btn.getAttribute('data-weather');
+          if (w) this.setWeather(w);
+        });
+      });
+    }
     document.getElementById('crtToggleBtn').addEventListener('click', () => {
       this.setCrt(!this.crtEnabled);
     });
+    if (this.tempToggleBtn) {
+      this.tempToggleBtn.addEventListener('click', () => {
+        this.setShowClockTemp(!this.showClockTemp);
+      });
+    }
 
     bindRangeNumberPair(this.pedRange, this.pedInput, 0, 60, false, (v) => this.setMaxPeds(v));
     bindRangeNumberPair(this.smokerRange, this.smokerInput, 0, 30, false, (v) => this.setSmokerCount(v));
@@ -885,7 +1292,12 @@ class MpeiDesktopWallpaper {
       if (e.code === 'Escape') { this.toggleSettings(false); return; }
       if (e.code === 'KeyT') { this.setSeason(this.seasonIdx + 1); return; }
       if (e.code === 'KeyN') { this.setNight(!this.isNight); return; }
-      if (e.code === 'KeyR') { this.setPrecip(!this.isPrecip); return; }
+      if (e.code === 'KeyR') {
+        const curIdx = WEATHER_MODES.findIndex(w => w.id === this.weatherType);
+        const nextW = WEATHER_MODES[(curIdx + 1) % WEATHER_MODES.length].id;
+        this.setWeather(nextW);
+        return;
+      }
       if (e.code === 'KeyC') { this.setCrt(!this.crtEnabled); }
       if (e.code === 'KeyF') {
         if (this.autoAspect) this.setAspect(0);
@@ -913,7 +1325,15 @@ class MpeiDesktopWallpaper {
       const y = Math.round(topY + i * slotH + Math.random() * Math.max(2, slotH - 6));
       const x = Math.round(leftX + Math.random() * spanW);
       const speed = layer === 1 ? (4.6 + Math.random() * 1.4) : (2.6 + Math.random() * 0.9);
-      list.push({ x, y: Math.min(horizonY, y), w, h, speed, layer });
+      list.push({ x, y: Math.min(horizonY, y), w, h, speed, layer, revealOrder: i });
+    }
+
+    // Перемешиваем порядок проявления, чтобы при частичной облачности оба слоя редели равномерно
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i].revealOrder;
+      list[i].revealOrder = list[j].revealOrder;
+      list[j].revealOrder = tmp;
     }
 
     list.sort((a, b) => a.layer - b.layer);
@@ -1077,7 +1497,7 @@ class MpeiDesktopWallpaper {
     return wins;
   }
 
-  _createSkyBackdrop(season, isNight, isPrecip) {
+  _createSkyBackdrop(season, isNight, weatherType = 'clear') {
     const c = document.createElement('canvas');
     const w = this.viewW;
     const h = 248 + this.padY;
@@ -1086,15 +1506,38 @@ class MpeiDesktopWallpaper {
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
 
+    const isStorm = weatherType === 'storm';
+    const isBlizzard = weatherType === 'blizzard';
+    const isFog = weatherType === 'fog';
+    const isSnow = weatherType === 'snow' || isBlizzard;
+    const isOver = weatherType === 'overcast' || isFog || weatherType === 'rain' || isSnow || isStorm;
+    const isCloudy = weatherType === 'cloudy';
+
     let bands;
     if (isNight) {
-      bands = isPrecip
-        ? ['#0c101b', '#131929', '#1b2438', '#232f47', '#2c3a56', '#364666']
-        : ['#080d1a', '#0f172a', '#16223b', '#1e2e4f', '#273b63', '#314978'];
-    } else if (isPrecip) {
-      bands = season === 'winter'
+      if (isStorm) {
+        bands = ['#060811', '#0b0f1c', '#121829', '#192238', '#212c46', '#2a3754'];
+      } else if (isFog) {
+        bands = ['#161f2e', '#1f2b3e', '#29384f', '#344661', '#405574', '#4e6688'];
+      } else if (isBlizzard) {
+        bands = ['#131b2b', '#1b263b', '#25334d', '#304160', '#3d5174', '#4d648b'];
+      } else if (isOver) {
+        bands = ['#0c101b', '#131929', '#1b2438', '#232f47', '#2c3a56', '#364666'];
+      } else {
+        bands = ['#080d1a', '#0f172a', '#16223b', '#1e2e4f', '#273b63', '#314978'];
+      }
+    } else if (isStorm) {
+      bands = ['#222e3d', '#2c3a4c', '#37475c', '#43556d', '#50647f', '#5f7490'];
+    } else if (isFog) {
+      bands = ['#8ca0b4', '#9ab0c4', '#aabed1', '#bbcde0', '#ccdce9', '#dfe9f2'];
+    } else if (isBlizzard) {
+      bands = ['#6c829c', '#7c93ad', '#8da4be', '#9fb5ce', '#b3c7de', '#c9daec'];
+    } else if (isOver) {
+      bands = (season === 'winter' || isSnow)
         ? ['#4b6584', '#597494', '#6884a4', '#7895b5', '#8aa7c7', '#9ebbd9']
         : ['#384c63', '#445b75', '#526b87', '#617b99', '#738dab', '#86a0bd'];
+    } else if (isCloudy) {
+      bands = ['#2d6cb3', '#3a7cc4', '#4b8ed5', '#60a2e3', '#79b7f0', '#96cbf8'];
     } else if (season === 'summer') {
       bands = ['#1b62b8', '#2774ce', '#3787e0', '#4d9bed', '#68b0f6', '#88c6fb'];
     } else if (season === 'spring') {
@@ -1142,9 +1585,9 @@ class MpeiDesktopWallpaper {
       }
     }
 
-    if (isNight && !isPrecip) {
+    if (isNight && !isOver) {
       const starH = Math.min(h, 145 + this.padY);
-      const starCount = Math.round((w * starH) / 1500);
+      const starCount = Math.round((w * starH) / (isCloudy ? 3000 : 1500));
       const starBright = hexToU32('#f8fafc');
       const starMid = hexToU32('#cbd5e1');
       const starDim = hexToU32('#94a3b8');
@@ -1540,7 +1983,7 @@ class MpeiDesktopWallpaper {
   }
 
   _makeTram(dir, forceSweeper = null) {
-    const sweeperChance = this.season === 'winter' ? 0.16 : 0.08;
+    const sweeperChance = (this.season === 'winter' || this.isSnow) ? 0.16 : 0;
     const isSweeper = forceSweeper !== null
       ? Boolean(forceSweeper)
       : (!this.lastTramWasSweeper && Math.random() < sweeperChance);
@@ -1920,18 +2363,21 @@ class MpeiDesktopWallpaper {
     // 2. Движение машин по дальней двухсторонней улице и поворот на левый проезд (Энергетический пр-д)
     for (let i = this.distantCars.length - 1; i >= 0; i--) {
       const dc = this.distantCars[i];
-      let blocked = false;
+      let moveSp = dc.speed;
       for (let j = 0; j < this.distantCars.length; j++) {
         const other = this.distantCars[j];
         if (other === dc || other.side !== dc.side || other.dir !== dc.dir) continue;
         const ahead = (other.x - dc.x) * dc.dir;
-        if ((ahead > 0 && ahead < 15) || (ahead === 0 && j < i)) {
-          blocked = true;
+        if ((ahead > 0 && ahead < 13) || (ahead === 0 && j < i)) {
+          moveSp = 0;
           break;
+        } else if (ahead > 0 && ahead < 20) {
+          const followSp = other.speed + (ahead - 15) * 1.8;
+          moveSp = Math.min(moveSp, Math.max(0, followSp));
         }
       }
-      if (!blocked) {
-        dc.x += dc.dir * dc.speed * dt;
+      if (moveSp > 0) {
+        dc.x += dc.dir * moveSp * dt;
       }
 
       const leftTurnX = getSideRoadCenterX('left', 248) + 1.5;
@@ -1984,14 +2430,29 @@ class MpeiDesktopWallpaper {
       const pScale = Math.pow(t, 1.35);
       let mustStop = false;
 
-      // Дистанция до впереди идущей машины на той же второстепенной улице (с учётом перспективного роста размера)
+      // Плавная дистанция до впереди идущей машины на той же второстепенной улице (без рывков разгон/тормоз)
+      let leadCapSp = Infinity;
+      let nearestAhead = Infinity;
+      let leadSc = null;
       for (const other of this.sideCars) {
         if (other === sc || other.side !== sc.side) continue;
         const ahead = (other.y - sc.y) * sc.dirY;
+        if (ahead > 0 && ahead < nearestAhead) {
+          nearestAhead = ahead;
+          leadSc = other;
+        }
+      }
+      if (leadSc) {
         const minGap = sc.y > 292 ? 26 : (7 + pScale * 15);
-        if (ahead > 0 && ahead < minGap) {
+        if (nearestAhead < minGap * 0.85) {
           mustStop = true;
-          break;
+        } else if (nearestAhead < minGap * 1.75) {
+          if (leadSc.speed <= 1) {
+            if (nearestAhead < minGap) mustStop = true;
+            else leadCapSp = Math.min(leadCapSp, ((nearestAhead - minGap * 0.9) / (minGap * 0.85)) * 28);
+          } else {
+            leadCapSp = Math.min(leadCapSp, Math.max(0, leadSc.speed + (nearestAhead - minGap) * 1.8));
+          }
         }
       }
 
@@ -2065,8 +2526,10 @@ class MpeiDesktopWallpaper {
           }
         }
 
-        const targetSp = sc.y > 291 ? 38 : (11 + t * 16);
-        sc.speed = mustStop ? Math.max(0, sc.speed - 140 * dt) : Math.min(targetSp, sc.speed + 55 * dt);
+        const targetSp = Math.min(leadCapSp, sc.y > 291 ? 38 : (11 + t * 16));
+        if (mustStop) sc.speed = Math.max(0, sc.speed - 140 * dt);
+        else if (sc.speed > targetSp) sc.speed = Math.max(targetSp, sc.speed - 95 * dt);
+        else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y += sc.speed * dt;
 
         if (sc.committedMerge && sc.y >= mergeY && this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW)) {
@@ -2103,8 +2566,10 @@ class MpeiDesktopWallpaper {
           mustStop = true;
           if (sc.y >= 359) sc.speed = 0;
         }
-        const targetSp = sc.y < H ? 36 : 30;
-        sc.speed = mustStop ? Math.max(0, sc.speed - 140 * dt) : Math.min(targetSp, sc.speed + 55 * dt);
+        const targetSp = Math.min(leadCapSp, sc.y < H ? 36 : 30);
+        if (mustStop) sc.speed = Math.max(0, sc.speed - 140 * dt);
+        else if (sc.speed > targetSp) sc.speed = Math.max(targetSp, sc.speed - 95 * dt);
+        else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y += sc.speed * dt;
         if (sc.y >= H) sc.crossingMain = false;
         if (sc.y > this._getBottomOffscreenY() + 28) {
@@ -2168,8 +2633,10 @@ class MpeiDesktopWallpaper {
           }
         }
 
-        const targetSp = sc.y < H ? 36 : 26;
-        sc.speed = mustStop ? Math.max(0, sc.speed - 140 * dt) : Math.min(targetSp, sc.speed + 55 * dt);
+        const targetSp = Math.min(leadCapSp, sc.y < H ? 36 : 26);
+        if (mustStop) sc.speed = Math.max(0, sc.speed - 140 * dt);
+        else if (sc.speed > targetSp) sc.speed = Math.max(targetSp, sc.speed - 95 * dt);
+        else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y -= sc.speed * dt;
 
         if (sc.committedMerge && sc.y <= mergeY && this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW)) {
@@ -2236,8 +2703,10 @@ class MpeiDesktopWallpaper {
           }
         }
 
-        const targetSp = sc.y > 291 ? 40 : (11 + t * 16);
-        sc.speed = mustStop ? Math.max(0, sc.speed - 140 * dt) : Math.min(targetSp, sc.speed + 55 * dt);
+        const targetSp = Math.min(leadCapSp, sc.y > 291 ? 40 : (11 + t * 16));
+        if (mustStop) sc.speed = Math.max(0, sc.speed - 140 * dt);
+        else if (sc.speed > targetSp) sc.speed = Math.max(targetSp, sc.speed - 95 * dt);
+        else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y -= sc.speed * dt;
         if (sc.y <= 292) sc.crossingMain = false;
 
@@ -2331,6 +2800,7 @@ class MpeiDesktopWallpaper {
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const car = this.cars[i];
       let mustStop = false;
+      let targetSpeed = car.maxSpeed;
 
       if (car.dir === -1) {
         const frontX = car.x - car.w / 2;
@@ -2430,13 +2900,29 @@ class MpeiDesktopWallpaper {
             }
           }
         }
+        let minGap = Infinity;
+        let leadCar = null;
         for (const other of this.cars) {
           if (other === car || other.dir !== -1 || other.lane !== car.lane || other.x >= car.x) continue;
           const gap = frontX - (other.x + other.w / 2);
-          if (gap < 24) {
+          if (gap < minGap) {
+            minGap = gap;
+            leadCar = other;
+          }
+        }
+        if (leadCar && minGap < 48) {
+          if (minGap < 12) {
             mustStop = true;
-            if (gap < 12) car.speed = 0;
-            break;
+            car.speed = 0;
+          } else if (leadCar.speed <= 1) {
+            if (minGap < 16) {
+              mustStop = true;
+            } else {
+              targetSpeed = Math.min(targetSpeed, Math.max(0, ((minGap - 14) / 34) * car.maxSpeed));
+            }
+          } else {
+            const followSp = leadCar.speed + (minGap - 20) * 2.2;
+            targetSpeed = Math.min(targetSpeed, Math.max(0, followSp));
           }
         }
       } else {
@@ -2537,13 +3023,29 @@ class MpeiDesktopWallpaper {
             }
           }
         }
+        let minGap = Infinity;
+        let leadCar = null;
         for (const other of this.cars) {
           if (other === car || other.dir !== 1 || other.lane !== car.lane || other.x <= car.x) continue;
           const gap = (other.x - other.w / 2) - frontX;
-          if (gap < 24) {
+          if (gap < minGap) {
+            minGap = gap;
+            leadCar = other;
+          }
+        }
+        if (leadCar && minGap < 48) {
+          if (minGap < 12) {
             mustStop = true;
-            if (gap < 12) car.speed = 0;
-            break;
+            car.speed = 0;
+          } else if (leadCar.speed <= 1) {
+            if (minGap < 16) {
+              mustStop = true;
+            } else {
+              targetSpeed = Math.min(targetSpeed, Math.max(0, ((minGap - 14) / 34) * car.maxSpeed));
+            }
+          } else {
+            const followSp = leadCar.speed + (minGap - 20) * 2.2;
+            targetSpeed = Math.min(targetSpeed, Math.max(0, followSp));
           }
         }
       }
@@ -2572,8 +3074,10 @@ class MpeiDesktopWallpaper {
 
       if (mustStop) {
         car.speed = Math.max(0, car.speed - 190 * dt);
+      } else if (car.speed > targetSpeed) {
+        car.speed = Math.max(targetSpeed, car.speed - 115 * dt);
       } else {
-        car.speed = Math.min(car.maxSpeed, car.speed + 110 * dt);
+        car.speed = Math.min(targetSpeed, car.speed + 85 * dt);
       }
 
       car.x += car.dir * car.speed * dt;
@@ -2771,17 +3275,36 @@ class MpeiDesktopWallpaper {
   update(dt) {
     this.time += dt;
 
-this.realClockCheckTimer -= dt;
+    this.realClockCheckTimer -= dt;
     if (this.realClockCheckTimer <= 0) {
       this.realClockCheckTimer = 1.0;
       this._updateAutoTimeAndSeason(true);
+      if (this.isRealisticMode()) {
+        if (this.settingsOverlay && !this.settingsOverlay.classList.contains('is-hidden')) {
+          this._syncLiveWeatherStatus();
+        }
+        if ((Date.now() - this.realWeatherFetchedAt) >= 20 * 60 * 1000) {
+          this._fetchRealWeather(false);
+        }
+      }
+    }
+    if (this.lightningFlash > 0) {
+      this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.8);
+    }
+    if (this.isStorm) {
+      this.nextLightningTimer -= dt;
+      if (this.nextLightningTimer <= 0) {
+        this.lightningFlash = 0.85 + Math.random() * 0.25;
+        this.nextLightningTimer = 10 + Math.random() * 14;
+      }
     }
     this._updatePinkGirl(dt);
     this._updateCartGroup(dt);
 
-    // 1. Облака
+    // 1. Облака (в метель и грозу плывут быстрее, в туман — медленнее)
+    const cloudWindMult = (this.isBlizzard || this.isStorm) ? 1.7 : (this.isFog ? 0.55 : 1.0);
     for (const cl of this.clouds) {
-      cl.x += cl.speed * dt;
+      cl.x += cl.speed * cloudWindMult * dt;
       if (cl.x > W + this.padX + 30) cl.x = -this.padX - cl.w - 20 - Math.random() * 40;
     }
 

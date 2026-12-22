@@ -244,11 +244,11 @@ class MegaDriveFMAudio {
     } catch (e) {}
   }
 
-  _prepareSfx(isEasterEgg = false) {
-    if (!isEasterEgg && !this.sfxEnabled) return false;
+  _prepareSfx() {
+    if (!this.sfxEnabled || this._wpPaused || this.weVolumeScale <= 0) return false;
     this.unlock();
     if (!this.ctx || !this.sfxYmBus || !this.sfxPsgBus) return false;
-    this.sfxGain.gain.setValueAtTime(0.56, this.ctx.currentTime);
+    this.sfxGain.gain.setValueAtTime(Math.max(0.0001, 0.56 * this.weVolumeScale), this.ctx.currentTime);
     return true;
   }
 
@@ -297,13 +297,19 @@ class MegaDriveFMAudio {
         this.ctx.currentTime, 0.03
       );
     }
+    if (this.ctx && this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(
+        (this.sfxEnabled && this.weVolumeScale > 0) ? Math.max(0.0001, 0.56 * this.weVolumeScale) : 0.0001,
+        this.ctx.currentTime, 0.03
+      );
+    }
   }
 
   setSfxEnabled(v) {
     this.sfxEnabled = Boolean(v);
     if (this.ctx && this.sfxGain) {
       this.sfxGain.gain.setTargetAtTime(
-        this.sfxEnabled ? 0.56 : 0.0001,
+        (this.sfxEnabled && this.weVolumeScale > 0) ? Math.max(0.0001, 0.56 * this.weVolumeScale) : 0.0001,
         this.ctx.currentTime, 0.02
       );
     }

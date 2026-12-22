@@ -30,11 +30,11 @@
 
 Меню настроек открывается кликом (или тапом) по красным электронным часам над главным входом МЭИ:
 - **Архитектура и окружение:** главный корпус МЭИ с полными боковыми крыльями и угловыми павильонами, перспектива Энергетического проезда и улицы Лапина, соседние здания, силуэты в окнах аудиторий и новогодняя ёлка зимой.
-- **Времена года, погода и сутки:** лето, золотая осень с ковром листвы, зима со светящимися гирляндами на деревьях и цветущая весна; дождь, снегопад, дневные тени и ночная архитектурная подсветка фасада.
-- **Реалистичная синхронизация:** автоматическое переключение сезона и времени суток по календарю и часам устройства, а также реальное время `ЧЧ:ММ:СС` на табло МЭИ.
-- **Живой городской трафик:** двухполосное движение по Красноказарменной улице (автомобили, такси, спецтранспорт, мотоциклы, электробусы), трамваи с остановкой, сквозное движение по боковым проездам (Энергетический пр-д, ул. Лапина, 1-й Краснокурсантский пр-д) и дальней улице, работающий пешеходный светофор.
+- **Времена года, погода и сутки:** лето, золотая осень с ковром листвы, зима со светящимися гирляндами на деревьях и цветущая весна; 8 погодных режимов (ясно, облачно, пасмурно, туман, дождь, снег, метель, гроза с молниями), дневные тени и ночная архитектурная подсветка фасада.
+- **Реалистичная синхронизация (Open-Meteo):** автоматическая синхронизация реальной погоды, температуры, облачности, часового пояса, сезона и времени суток — для **МЭИ (Москва)** или по **любым вашим координатам** (включая инверсию сезонов в Южном полушарии), а также реальное время `ЧЧ:ММ:СС` и отключаемый показ температуры на красном табло МЭИ.
+- **Живой городской трафик:** двухполосное движение по Красноказарменной улице (автомобили, такси, спецтранспорт, мотоциклы, электробусы), трамваи с остановкой и зимний снегоочиститель ГС-4, плавное адаптивное следование машин в потоке, сквозное движение по боковым проездам (Энергетический пр-д, ул. Лапина, 1-й Краснокурсантский пр-д) и дальней улице, работающий пешеходный светофор.
 - **Гибкая настройка экрана, отступа и затемнения:** конкретные форматы (`АВТО`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), отдельный ползунок **масштаба (`75%–140%`)**, точный **отступ снизу под панель задач (`0.0%–10.0%`)**, **затемнение фона (`0%–80%`)** для удобного чтения ярлыков, ползунки плотности прохожих, курящих компаний, автопотока, велосипедистов и самокатчиков + фильтр **CRT-сканлайнов** (все настройки также доступны в правой панели Wallpaper Engine).
-- **Встроенный 16-битный плеер:** 14 процедурных FM-треков с плавной регулировкой громкости (`0%–100%`).
+- **Встроенный 16-битный плеер и звуки:** 14 процедурных FM-треков с плавной регулировкой громкости (`0%–100%`) и отдельное отключение звуков интерфейса и пасхалок.
 - **Секреты и пасхалки:** скрытые интерактивные детали и сценки кампуса, которые можно обнаружить прямо на площади.
 
 ### Звуковая архитектура Sega Mega Drive
@@ -135,11 +135,11 @@ Every visual and sound in the project is **100% procedurally generated in code**
 
 Open the atmosphere settings menu by clicking or tapping the red digital clock above the main entrance:
 - **Architecture & Surroundings:** the full MPEI main building with extended side wings and corner pavilions, 1-point perspective of Energetichesky Proezd and Lapina Street, neighboring Moscow buildings, auditorium window silhouettes, and a festive New Year tree in winter.
-- **Seasons, Weather & Time of Day:** summer, golden autumn with leaf-strewn lawns, winter with glowing fairy-light trees, and blooming spring; rain, snowfall, daytime shadows, and nighttime architectural facade illumination.
-- **Realistic Synchronization:** automatic switching of seasons and time of day based on your device's calendar and clock, plus real-time `HH:MM:SS` on the MPEI digital display.
-- **Living City Traffic:** multi-lane two-way traffic on Krasnokazarmennaya Street (cars, taxis, emergency vehicles, motorcycles, electric buses), trams with stops, side-street turns (Energetichesky Proezd, Lapina St., 1st Krasnokursantsky Proezd) and distant two-way traffic, and a working pedestrian crosswalk signal.
+- **Seasons, Weather & Time of Day:** summer, golden autumn with leaf-strewn lawns, winter with glowing fairy-light trees, and blooming spring; 8 weather modes (clear, partly cloudy, overcast, fog, rain, snow, blizzard, thunderstorm with lightning), daytime shadows, and nighttime architectural facade illumination.
+- **Realistic Live Sync (Open-Meteo):** live synchronization of real weather, temperature, cloud cover, local timezone, season, and day/night cycle for **MPEI (Moscow)** or **any custom coordinates** (including Southern Hemisphere season inversion), plus real-time `HH:MM:SS` and optional temperature display on the red MPEI LED clock.
+- **Living City Traffic:** multi-lane two-way traffic on Krasnokazarmennaya Street (cars, taxis, emergency vehicles, motorcycles, electric buses), trams with stops and winter snow-sweeper GS-4, smooth adaptive car-following, side-street turns (Energetichesky Proezd, Lapina St., 1st Krasnokursantsky Proezd) and distant two-way traffic, and a working pedestrian crosswalk signal.
 - **Flexible Display, Offset & Dimming:** preset aspect ratios (`AUTO`, `16:9`, `16:10`, `21:9`, `4:3`, `9:19.5`, `9:20`), an independent **camera zoom slider (`75%–140%`)**, fractional **taskbar bottom offset (`0.0%–10.0%`)**, **background dimming (`0%–80%`)** for desktop icon readability, sliders for pedestrians, smoking groups, car traffic, cyclists, and e-scooters, plus a **CRT scanlines** filter (all settings are also exposed in the Wallpaper Engine sidebar).
-- **Built-in 16-bit Player:** 14 procedural FM chiptune tracks with smooth music volume control (`0%–100%`).
+- **Built-in 16-bit Player & SFX:** 14 procedural FM chiptune tracks with smooth music volume control (`0%–100%`) and an independent mute toggle for UI and Easter egg sound effects.
 - **Secrets & Easter Eggs:** hidden interactive details and campus scenes waiting to be discovered right on the plaza.
 
 ### Sega Mega Drive Audio Architecture

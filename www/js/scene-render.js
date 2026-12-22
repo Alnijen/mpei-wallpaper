@@ -29,7 +29,7 @@ extendClass(MpeiDesktopWallpaper, class {
     const Y0 = -226;
     const cw = this.viewW + M * 2;
     const ch = 268 - Y0;
-    const key = `${this.viewW}_${this.padX}_${this.season}_${this.isNight ? 1 : 0}_${this.isPrecip ? 1 : 0}`;
+    const key = `${this.viewW}_${this.padX}_${this.season}_${this.isNight ? 1 : 0}_${this.isRain ? 1 : 0}`;
     const layer = this._ensureOffscreenLayer('_facadeCache', cw, ch);
 
     if (layer.key !== key || this._facadeLayerDirty) {
@@ -53,7 +53,7 @@ extendClass(MpeiDesktopWallpaper, class {
     const Y0 = 196;
     const cw = this.viewW + M * 2;
     const ch = H + this.padBot - Y0;
-    const key = `${this.viewW}_${this.padX}_b${this.padBot}_${this.season}_${this.isNight ? 1 : 0}_${this.isPrecip ? 1 : 0}`;
+    const key = `${this.viewW}_${this.padX}_b${this.padBot}_${this.season}_${this.isNight ? 1 : 0}_${this.isRain ? 1 : 0}`;
     const layer = this._ensureOffscreenLayer('_plazaCache', cw, ch);
 
     if (layer.key !== key) {
@@ -96,7 +96,7 @@ extendClass(MpeiDesktopWallpaper, class {
     const Y0 = 44;
     const cw = (RIGHT_PAV_X2 - LEFT_PAV_X1) + 16;
     const ch = 270;
-    const key = `${this.season}_${this.isNight ? 1 : 0}_${this.isPrecip ? 1 : 0}`;
+    const key = `${this.season}_${this.isNight ? 1 : 0}_${this.isRain ? 1 : 0}`;
     const layer = this._ensureOffscreenLayer('_lightingCache', cw, ch);
 
     if (layer.key !== key) {
@@ -191,7 +191,10 @@ extendClass(MpeiDesktopWallpaper, class {
 
     ctx.restore();
 
-    if (this.isPrecip) {
+    if (this.isFog) {
+      this._drawFog(ctx);
+    }
+    if (this.isPrecip || this.lightningFlash > 0) {
       this._drawPrecipitation(ctx);
     }
   }
@@ -210,7 +213,7 @@ extendClass(MpeiDesktopWallpaper, class {
     const isWinter = this.season === 'winter';
     const isSummer = this.season === 'summer';
     const isSpring = this.season === 'spring';
-    const isWet = this.isPrecip && !isWinter;
+    const isWet = this.isRain;
 
     let lawnCol;
     if (isWinter) lawnCol = isNight ? '#75869c' : '#eef5fc';
@@ -1036,7 +1039,7 @@ extendClass(MpeiDesktopWallpaper, class {
     const isWinter = this.season === 'winter';
     const isSummer = this.season === 'summer';
     const isSpring = this.season === 'spring';
-    const isWet = this.isPrecip && !isWinter;
+    const isWet = this.isRain;
 
     let lawnCol;
     if (isWinter) lawnCol = isNight ? '#75869c' : '#eef5fc';
@@ -2560,7 +2563,7 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
       ctx.fillRect(wx, 241, 2, 2);
     }
 
-    if (this.isPrecip && this.season !== 'winter') {
+    if (this.isRain) {
       for (const cx of COLUMN_XS) {
         ctx.fillStyle = 'rgba(224, 242, 254, 0.11)';
         ctx.fillRect(cx - 8, 271, 16, 19);
@@ -2579,8 +2582,73 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     ctx.rect(0, 0, vw, vh);
     ctx.clip();
 
-    if (this.season === 'winter') {
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.86)';
+    // Вспышка молнии в грозу (мягкое небесное зарево, без резкого стробоскопа)
+    if (this.lightningFlash > 0) {
+      const a = Math.min(0.42, this.lightningFlash * 0.45);
+      ctx.fillStyle = `rgba(214, 234, 255, ${a.toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    if (this.isBlizzard) {
+      // Морозная снежная пелена (дымка метели, плавно дышащая в такт порывам ветра)
+      const gust = 1 + 0.24 * Math.sin(this.time * 0.45) + 0.10 * Math.sin(this.time * 1.15);
+      const hazeAlpha = (this.isNight ? 0.08 : 0.10) + 0.025 * Math.sin(this.time * 0.45);
+      ctx.fillStyle = this.isNight
+        ? `rgba(176, 202, 232, ${hazeAlpha.toFixed(3)})`
+        : `rgba(226, 238, 252, ${hazeAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Дальний плотный поток косого ветреного снега (по ускорению сопоставимо с грозой — без резкого мельтешения)
+      ctx.fillStyle = this.isNight ? 'rgba(205, 224, 248, 0.72)' : 'rgba(244, 250, 255, 0.84)';
+      for (let i = 0; i < this.weatherDrops.length; i++) {
+        const d = this.weatherDrops[i];
+        const vy = d.speed * 1.35;
+        const vx = vy * 1.15 * gust;
+        const sy = (d.y + this.time * vy) % (vh + 10) - 5;
+        const sx = ((d.x - this.time * vx + Math.sin(this.time * 1.6 + d.phase) * 7) % vw + vw) % vw;
+        const ix = Math.round(sx);
+        const iy = Math.round(sy);
+        if (i % 3 === 0) {
+          ctx.fillRect(ix, iy, 2, 1);
+        } else {
+          ctx.fillRect(ix, iy, 1, 1);
+        }
+      }
+
+      // Ближний вихревой слой крупных косых хлопьев
+      ctx.fillStyle = this.isNight ? 'rgba(232, 244, 255, 0.90)' : 'rgba(255, 255, 255, 0.96)';
+      const nearCount = Math.min(this.weatherDrops.length, 165);
+      for (let i = 0; i < nearCount; i++) {
+        const d = this.weatherDrops[i];
+        const vy = d.speed * 1.68;
+        const vx = vy * 1.32 * gust;
+        const sy = (d.y * 1.37 + 41 + this.time * vy) % (vh + 12) - 6;
+        const sx = ((d.x * 1.29 + 113 - this.time * vx + Math.cos(this.time * 1.9 + d.phase) * 8) % vw + vw) % vw;
+        const ix = Math.round(sx);
+        const iy = Math.round(sy);
+        if (i % 4 === 0) {
+          ctx.fillRect(ix, iy, 2, 1);
+          ctx.fillRect(ix - 1, iy + 1, 2, 1);
+        } else if (i % 2 === 0) {
+          ctx.fillRect(ix, iy, 2, 2);
+        } else {
+          ctx.fillRect(ix, iy, 2, 1);
+        }
+      }
+
+      // Низовая позёмка (плавные белые ленты снега, стелющиеся над дорогой и тротуарами)
+      ctx.fillStyle = this.isNight ? 'rgba(208, 226, 248, 0.24)' : 'rgba(255, 255, 255, 0.36)';
+      const groundTop = this.padY + 266;
+      const groundSpan = Math.max(40, 92 + this.padBot);
+      for (let i = 0; i < 22; i++) {
+        const spd = 42 + (i % 5) * 10;
+        const len = 10 + (i % 4) * 5;
+        const gx = (((i * 97 - this.time * spd * gust) % (vw + len)) + vw + len) % (vw + len) - len;
+        const gy = groundTop + ((i * 29) % groundSpan) + Math.round(Math.sin(this.time * 2.2 + i) * 1.0);
+        ctx.fillRect(Math.round(gx), Math.round(gy), len, 1);
+      }
+    } else if (this.isSnow) {
+      ctx.fillStyle = this.isNight ? 'rgba(226, 238, 255, 0.80)' : 'rgba(255, 255, 255, 0.90)';
       for (let i = 0; i < this.weatherDrops.length; i++) {
         const d = this.weatherDrops[i];
         const sy = (d.y + this.time * d.speed) % (vh + 8) - 4;
@@ -2588,20 +2656,28 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
         const sz = (i % 6 === 0) ? 2 : 1;
         ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
       }
-    } else {
-      ctx.fillStyle = this.isNight ? 'rgba(148, 190, 235, 0.45)' : 'rgba(205, 230, 255, 0.58)';
-      for (const d of this.weatherDrops) {
-        const rainSpd = d.speed * 13;
+    } else if (this.isRain) {
+      const isStorm = this.isStorm;
+      const dropCount = isStorm ? this.weatherDrops.length : Math.min(this.weatherDrops.length, 155);
+      const spdMult = isStorm ? 17.5 : 13;
+      const slant = isStorm ? 0.28 : 0.18;
+      ctx.fillStyle = isStorm
+        ? (this.isNight ? 'rgba(168, 206, 248, 0.56)' : 'rgba(218, 238, 255, 0.66)')
+        : (this.isNight ? 'rgba(148, 190, 235, 0.45)' : 'rgba(205, 230, 255, 0.58)');
+      for (let i = 0; i < dropCount; i++) {
+        const d = this.weatherDrops[i];
+        const rainSpd = d.speed * spdMult;
         const sy = (d.y + this.time * rainSpd) % (vh + 12) - 6;
-        const sx = ((d.x - this.time * rainSpd * 0.18) % vw + vw) % vw;
+        const sx = ((d.x - this.time * rainSpd * slant) % vw + vw) % vw;
         const ix = Math.round(sx);
         const iy = Math.round(sy);
         ctx.fillRect(ix, iy, 1, 3);
-        ctx.fillRect(ix - 1, iy + 3, 1, 3);
+        ctx.fillRect(ix - 1, iy + 3, 1, isStorm ? 4 : 3);
       }
 
+      const splashCount = isStorm ? 64 : 44;
       ctx.fillStyle = this.isNight ? 'rgba(186, 220, 255, 0.42)' : 'rgba(235, 246, 255, 0.62)';
-      for (let i = 0; i < 44; i++) {
+      for (let i = 0; i < splashCount; i++) {
         const prog = (this.time * 2.8 + i * 0.29) % 1;
         if (prog > 0.45) continue;
         const rx = (i * 73 + Math.floor(this.time * 2.8 + i * 0.29) * 41) % (vw - 12) + 6;
@@ -2618,15 +2694,115 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     ctx.restore();
   }
 
+  _drawFog(ctx) {
+    const vw = this.viewW;
+    const vh = this.viewH;
+    const isNight = this.isNight;
+    const fogRgb = isNight ? '152, 178, 212' : '226, 235, 244';
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, vh);
+    ctx.clip();
+
+    // 1. Плавная однородная по ширине пелена тумана (без вертикальных стыков по краям экрана)
+    const bands = [
+      { y1: 0,               y2: this.padY + 75,  a: isNight ? 0.14 : 0.22 },
+      { y1: this.padY + 75,  y2: this.padY + 135, a: isNight ? 0.17 : 0.26 },
+      { y1: this.padY + 135, y2: this.padY + 195, a: isNight ? 0.20 : 0.29 },
+      { y1: this.padY + 195, y2: this.padY + 245, a: isNight ? 0.22 : 0.32 },
+      { y1: this.padY + 245, y2: this.padY + 275, a: isNight ? 0.18 : 0.26 },
+      { y1: this.padY + 275, y2: this.padY + 305, a: isNight ? 0.14 : 0.20 },
+      { y1: this.padY + 305, y2: this.padY + 335, a: isNight ? 0.10 : 0.14 },
+      { y1: this.padY + 335, y2: vh,              a: isNight ? 0.07 : 0.10 }
+    ];
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i];
+      const y1 = Math.max(0, Math.round(b.y1));
+      const y2 = Math.min(vh, Math.round(b.y2));
+      if (y2 <= y1) continue;
+      ctx.fillStyle = `rgba(${fogRgb}, ${b.a.toFixed(3)})`;
+      ctx.fillRect(0, y1, vw, y2 - y1);
+    }
+
+    // 2. Медленно плывущие слоистые «клубы» тумана в пиксель-арт стиле
+    const wispCount = 15;
+    for (let i = 0; i < wispCount; i++) {
+      const w = 96 + (i % 5) * 32;
+      const h = 8 + (i % 4) * 4;
+      const spd = 3.8 + (i % 4) * 1.9;
+      const dir = (i % 3 === 0) ? -1 : 1;
+      const span = vw + w + 40;
+      const rawX = i * 137 + this.time * spd * dir;
+      const wx = Math.round(((rawX % span) + span) % span - w - 20);
+      const baseY = this.padY + 95 + ((i * 23) % (235 + Math.min(40, this.padBot)));
+      const wy = Math.round(baseY + Math.sin(this.time * 0.35 + i * 1.1) * 3);
+      const a = (isNight ? 0.065 : 0.105) + (i % 3) * (isNight ? 0.015 : 0.025);
+
+      ctx.fillStyle = `rgba(${fogRgb}, ${a.toFixed(3)})`;
+      ctx.fillRect(wx + 12, wy, w - 24, h);
+      ctx.fillRect(wx, wy + Math.floor(h * 0.3), w, Math.max(2, Math.floor(h * 0.55)));
+      ctx.fillStyle = `rgba(${fogRgb}, ${(a * 0.65).toFixed(3)})`;
+      ctx.fillRect(wx + 24, wy - 2, Math.max(16, w - 48), 2);
+      ctx.fillRect(wx + 18, wy + h, Math.max(16, w - 36), 2);
+    }
+
+    // 3. Ночью — мягкое тёплое туманное свечение вокруг уличных фонарей площади
+    if (isNight) {
+      const lamps = this.padX > 100 ? STREETLAMPS_X.concat(ULTRAWIDE_LAMPS_X) : STREETLAMPS_X;
+      for (let i = 0; i < lamps.length; i++) {
+        const lx = Math.round(this.padX + lamps[i]);
+        const ly = Math.round(this.padY + 258);
+        ctx.fillStyle = 'rgba(255, 224, 160, 0.08)';
+        ctx.fillRect(lx - 14, ly - 10, 28, 22);
+        ctx.fillStyle = 'rgba(255, 234, 186, 0.09)';
+        ctx.fillRect(lx - 8, ly - 6, 16, 13);
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawClouds(ctx) {
-    for (const cl of this.clouds) {
+    const density = this.getCloudDensity();
+    const visibleCount = Math.round(this.clouds.length * density);
+    if (visibleCount <= 0) return;
+
+    const isStorm = this.isStorm;
+    const isBlizzard = this.isBlizzard;
+    const isFog = this.isFog;
+    const isOver = this.isOvercast;
+    for (let i = 0; i < this.clouds.length; i++) {
+      const cl = this.clouds[i];
+      const order = cl.revealOrder !== undefined ? cl.revealOrder : i;
+      if (order >= visibleCount) continue;
       const x = Math.round(cl.x);
       const y = Math.round(cl.y);
       let mainCol, shadeCol;
       if (this.isNight) {
-        mainCol  = this.isPrecip ? '#222b3d' : (cl.layer === 1 ? '#293856' : '#1f2c46');
-        shadeCol = '#141c2e';
-      } else if (this.isPrecip) {
+        if (isStorm) {
+          mainCol  = cl.layer === 1 ? '#182030' : '#111724';
+          shadeCol = '#0a0e18';
+        } else if (isFog) {
+          mainCol  = cl.layer === 1 ? '#31425c' : '#26354c';
+          shadeCol = '#1e2a3d';
+        } else if (isBlizzard) {
+          mainCol  = cl.layer === 1 ? '#364866' : '#2a3952';
+          shadeCol = '#1e2a3f';
+        } else {
+          mainCol  = isOver ? '#222b3d' : (cl.layer === 1 ? '#293856' : '#1f2c46');
+          shadeCol = '#141c2e';
+        }
+      } else if (isStorm) {
+        mainCol  = cl.layer === 1 ? '#6e7f96' : '#58687d';
+        shadeCol = '#404e61';
+      } else if (isFog) {
+        mainCol  = cl.layer === 1 ? '#d4e1ed' : '#c3d3e2';
+        shadeCol = '#aec0d2';
+      } else if (isBlizzard) {
+        mainCol  = cl.layer === 1 ? '#d7e4f2' : '#c0d1e3';
+        shadeCol = '#9eb3ca';
+      } else if (isOver) {
         mainCol  = cl.layer === 1 ? '#b8c7d9' : '#9fb1c7';
         shadeCol = '#7f93ab';
       } else {
@@ -2663,7 +2839,7 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     const isSummer = this.season === 'summer';
     const isSpring = this.season === 'spring';
     const isAutumn = this.season === 'autumn';
-    const isWet = this.isPrecip && !isWinter;
+    const isWet = this.isRain;
 
     const rw = RISALIT_X2 - RISALIT_X1;
     ctx.fillStyle = isWinter ? '#f5f8fc' : '#dcd6c8';
@@ -3095,24 +3271,43 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     ctx.fillRect(clkX, clkY, 30, 1);
 
     const secNow = Math.floor(Date.now() / 1000);
-    if (this._clockCachedSec !== secNow) {
-      this._clockCachedSec = secNow;
-      const now = new Date(secNow * 1000);
-      this._clockCachedStr =
-        String(now.getHours()).padStart(2, '0') + ':' +
-        String(now.getMinutes()).padStart(2, '0') + ':' +
-        String(now.getSeconds()).padStart(2, '0');
+    const showTempNow = this.showClockTemp && this.isRealisticMode() && Number.isFinite(this.realTempC) && ((secNow % 10) >= 7);
+    const cacheKey = `${secNow}_${this.timeMode}_${this.realUtcOffsetSec ?? 'loc'}_${showTempNow ? Math.round(this.realTempC) : 't'}`;
+    if (this._clockCacheKey !== cacheKey) {
+      this._clockCacheKey = cacheKey;
+      if (showTempNow) {
+        const tInt = Math.round(this.realTempC);
+        const sign = tInt > 0 ? '+' : (tInt < 0 ? '-' : '');
+        this._clockCachedStr = `${sign}${Math.abs(tInt)}°C`;
+      } else {
+        const d = this.getLocationDate();
+        this._clockCachedStr =
+          String(d.hours).padStart(2, '0') + ':' +
+          String(d.minutes).padStart(2, '0') + ':' +
+          String(d.seconds).padStart(2, '0');
+      }
     }
 
-    const miniDig = [
-      ['111','101','101','101','111'], ['010','110','010','010','111'],
-      ['111','001','111','100','111'], ['111','001','111','001','111'],
-      ['101','101','111','001','001'], ['111','100','111','001','111'],
-      ['111','100','111','101','111'], ['111','001','001','010','010'],
-      ['111','101','111','101','111'], ['111','101','111','001','111']
-    ];
+    const miniGlyphs = {
+      '0': ['111','101','101','101','111'], '1': ['010','110','010','010','111'],
+      '2': ['111','001','111','100','111'], '3': ['111','001','111','001','111'],
+      '4': ['101','101','111','001','001'], '5': ['111','100','111','001','111'],
+      '6': ['111','100','111','101','111'], '7': ['111','001','001','010','010'],
+      '8': ['111','101','111','101','111'], '9': ['111','101','111','001','111'],
+      '+': ['000','010','111','010','000'], '-': ['000','000','111','000','000'],
+      '°': ['11','11','00','00','00'],      'C': ['111','100','100','100','111']
+    };
     const tStr = this._clockCachedStr;
-    let dcx = clkX + 2;
+    let totalW = 0;
+    for (let i = 0; i < tStr.length; i++) {
+      const ch = tStr[i];
+      if (ch === ':') totalW += 2;
+      else if (ch === '°') totalW += 3;
+      else totalW += 4;
+    }
+    if (totalW > 0) totalW -= 1;
+
+    let dcx = showTempNow ? (clkX + Math.floor((30 - totalW) / 2)) : (clkX + 2);
     ctx.fillStyle = '#ff2e2e';
     for (let i = 0; i < tStr.length; i++) {
       const ch = tStr[i];
@@ -3121,13 +3316,15 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
         ctx.fillRect(dcx, clkY + 4, 1, 1);
         dcx += 2;
       } else {
-        const g = miniDig[ch.charCodeAt(0) - 48];
+        const g = miniGlyphs[ch];
+        if (!g) continue;
+        const gw = g[0].length;
         for (let r = 0; r < 5; r++) {
-          for (let c = 0; c < 3; c++) {
+          for (let c = 0; c < gw; c++) {
             if (g[r][c] === '1') ctx.fillRect(dcx + c, clkY + 1 + r, 1, 1);
           }
         }
-        dcx += 4;
+        dcx += gw + 1;
       }
     }
   }

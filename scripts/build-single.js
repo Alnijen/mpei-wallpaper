@@ -34,7 +34,7 @@ html = html.replace(/\s*<link rel="manifest"[^>]*>/g, '');
 html = html.replace(/\s*<link rel="icon"[^>]*>/g, '');
 html = html.replace(/\s*<link rel="apple-touch-icon"[^>]*>/g, '');
 // Используем функции-коллбэки в replace, чтобы символы $&, $`, $' внутри JS/CSS не повреждали итоговый HTML
-html = html.replace(/<link rel="stylesheet" href="css\/style\.css">/, () => `<style>\n${css}\n  </style>`);
+html = html.replace(/<link rel="stylesheet" href="css\/style\.css(?:\?[^"]*)?">/, () => `<style>\n${css}\n  </style>`);
 
 const scriptBlockRegex = /<!-- Модули приложения[\s\S]*?<script src="js\/main\.js(?:\?[^"]*)?"><\/script>/;
 html = html.replace(

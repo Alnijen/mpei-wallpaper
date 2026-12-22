@@ -380,3 +380,70 @@ html, body {
   padding: 2px 7px;
   flex-shrink: 0;
 }
+
+.coords-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.coords-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.coords-presets {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.coords-hint {
+  font-size: 0.82em;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.coord-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.paper-coord-input {
+  width: 100%;
+  background: rgba(255, 252, 240, 0.85);
+  color: var(--ink);
+  border: 1px solid #8b7e66;
+  border-radius: 2px;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: 700;
+}
+
+.paper-coord-input:focus {
+  outline: none;
+  border-color: var(--stamp-red);
+}
+
+.live-weather-status {
+  margin-top: 4px;
+  font-size: 0.82em;
+  font-weight: 700;
+  color: var(--ink);
+  width: 100%;
+}

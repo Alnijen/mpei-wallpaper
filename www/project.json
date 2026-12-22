@@ -6,9 +6,9 @@
     "supportsaudioprocessing": false,
     "properties": {
       "we_hint": {
-        "order": 1,
         "text": "Настройки доступны здесь и по клику на красные часы МЭИ / Settings also open by clicking the red MPEI clock",
-        "type": "text"
+        "type": "text",
+        "order": 1
       },
       "we_aspect": {
         "order": 2,
@@ -76,18 +76,53 @@
         "value": 0,
         "editable": true
       },
-      "we_realistic": {
-        "order": 6,
-        "text": "Реалистично (сезон по календарю и сутки по часам) / Realistic (auto calendar & clock)",
+      "we_sync_mode": {
+        "text": "Синхронизация погоды и времени / Weather & Time Sync",
+        "type": "combo",
+        "value": "mpei",
+        "options": [
+          {
+            "label": "Реалистично: Москва (МЭИ) / Realistic: Moscow (MPEI)",
+            "value": "mpei"
+          },
+          {
+            "label": "Реалистично: мои координаты / Realistic: My Coordinates",
+            "value": "custom"
+          },
+          {
+            "label": "Вручную / Manual",
+            "value": "manual"
+          }
+        ],
+        "order": 6
+      },
+      "we_lat": {
+        "text": "Широта (напр. 55.755 или -33.87) / Latitude",
+        "type": "textinput",
+        "value": "55.755",
+        "condition": "we_sync_mode.value == 'custom'",
+        "order": 7
+      },
+      "we_lon": {
+        "text": "Долгота (напр. 37.708 или 151.21) / Longitude",
+        "type": "textinput",
+        "value": "37.708",
+        "condition": "we_sync_mode.value == 'custom'",
+        "order": 8
+      },
+      "we_show_temp": {
+        "text": "Температура на часах / Show Temp on Clock",
         "type": "bool",
-        "value": true
+        "value": true,
+        "condition": "we_sync_mode.value != 'manual'",
+        "order": 9
       },
       "we_season": {
-        "order": 7,
+        "order": 10,
         "text": "Время года / Season",
         "type": "combo",
         "value": "2",
-        "condition": "!we_realistic.value",
+        "condition": "we_sync_mode.value == 'manual'",
         "options": [
           {
             "label": "Лето / Summer",
@@ -108,11 +143,11 @@
         ]
       },
       "we_time_mode": {
-        "order": 8,
+        "order": 11,
         "text": "Сутки / Time of Day",
         "type": "combo",
         "value": "auto",
-        "condition": "!we_realistic.value",
+        "condition": "we_sync_mode.value == 'manual'",
         "options": [
           {
             "label": "День / Day",
@@ -128,14 +163,49 @@
           }
         ]
       },
-      "we_precip": {
-        "order": 9,
-        "text": "Погода: Снег / Дождь (Precipitation)",
-        "type": "bool",
-        "value": false
+      "we_weather": {
+        "text": "Погода / Weather",
+        "type": "combo",
+        "value": "clear",
+        "condition": "we_sync_mode.value == 'manual'",
+        "options": [
+          {
+            "label": "Ясно / Clear",
+            "value": "clear"
+          },
+          {
+            "label": "Облачно / Partly Cloudy",
+            "value": "cloudy"
+          },
+          {
+            "label": "Пасмурно / Overcast",
+            "value": "overcast"
+          },
+          {
+            "label": "Туман / Fog",
+            "value": "fog"
+          },
+          {
+            "label": "Дождь / Rain",
+            "value": "rain"
+          },
+          {
+            "label": "Снег / Snow",
+            "value": "snow"
+          },
+          {
+            "label": "Метель / Blizzard",
+            "value": "blizzard"
+          },
+          {
+            "label": "Гроза / Thunderstorm",
+            "value": "storm"
+          }
+        ],
+        "order": 12
       },
       "we_peds": {
-        "order": 10,
+        "order": 13,
         "text": "Прохожие / Pedestrians",
         "type": "slider",
         "min": 0,
@@ -144,7 +214,7 @@
         "editable": true
       },
       "we_smokers": {
-        "order": 11,
+        "order": 14,
         "text": "Курящие / Smokers",
         "type": "slider",
         "min": 0,
@@ -153,7 +223,7 @@
         "editable": true
       },
       "we_cars": {
-        "order": 12,
+        "order": 15,
         "text": "Авто (поток) / Car Traffic",
         "type": "slider",
         "min": 0,
@@ -162,7 +232,7 @@
         "editable": true
       },
       "we_riders": {
-        "order": 13,
+        "order": 16,
         "text": "Вело и самокаты / Bikes & Scooters",
         "type": "slider",
         "min": 0,
@@ -171,13 +241,13 @@
         "editable": true
       },
       "we_crt": {
-        "order": 14,
+        "order": 17,
         "text": "CRT (сканлайны) / CRT Scanlines",
         "type": "bool",
         "value": true
       },
       "we_track": {
-        "order": 15,
+        "order": 18,
         "text": "Музыка (YM2612 + SN76489) / FM Track",
         "type": "combo",
         "value": "-1",
@@ -245,13 +315,19 @@
         ]
       },
       "we_volume": {
-        "order": 16,
+        "order": 19,
         "text": "Громкость музыки (%) / Music Volume (%)",
         "type": "slider",
         "min": 0,
         "max": 100,
         "value": 100,
         "editable": true
+      },
+      "we_sfx": {
+        "order": 20,
+        "text": "Звуки (интерфейс и пасхалки) / UI & Easter Egg SFX",
+        "type": "bool",
+        "value": true
       }
     }
   }
