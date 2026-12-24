@@ -69,10 +69,10 @@ mpei-wallpaper/
 │       ├── constants.js        # Координаты фасада, форматы экрана, шрифт и частицы
 │       ├── audio-engine.js     # Синтезатор YM2612 + SN76489 и звуковые эффекты
 │       ├── tracks.js           # 14 музыкальных треков (по 256 шагов)
-│       ├── scene-core.js       # Состояние мира, адаптивный экран, масштаб и трафик
+│       ├── scene-core.js       # Состояние мира, живой ритм дня, погода Open-Meteo, экран и трафик
 │       ├── scene-render.js     # Отрисовка архитектуры МЭИ, улиц, погоды и транспорта
 │       ├── scene-crowd.js      # Прохожие, райдеры, курящие компании и пасхалки
-│       └── main.js             # Цикл обновления и интеграция с Android / PWA
+│       └── main.js             # Цикл обновления и интеграция с Wallpaper Engine / Android / PWA
 ├── electron-main.js            # Главное окно приложения для ПК (Electron)
 ├── capacitor.config.json       # Конфигурация сборки под Android (Capacitor)
 ├── scripts/build-single.js     # Скрипт склейки всех модулей в один .html-файл
@@ -81,7 +81,7 @@ mpei-wallpaper/
 
 ### Запуск и сборка под разные платформы
 
-- **Быстрый запуск на ПК и телефонах Android / iOS (без установки):** скачайте `mpei-single.html` в разделе **Releases** (или откройте `www/index.html`) в любом браузере на компьютере или смартфоне. При открытии по веб-ссылке приложение можно установить иконкой на главный экран через меню браузера *«Добавить на гл. экран»* (работает офлайн в полноэкранном режиме). Импорт живых обоев на рабочий стол ПК (и передача в мобильное приложение **Wallpaper Engine** на Android) доступен через файл `www/project.json`.
+- **Готовые сборки (Releases):** в разделе **Releases** доступны готовые файлы для Windows (`MPEI-Portable.exe`, `MPEI-Setup.exe`), Android (`MPEI-Android.apk`) и единый автономный файл `mpei-single.html` (работает в любом браузере на ПК и смартфонах без установки; по веб-ссылке можно добавить на главный экран как офлайн-приложение). Для Wallpaper Engine проще всего подписаться в [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) или импортировать `www/project.json` вручную.
 - **Установка пакетов для сборки** (требуется [Node.js LTS](https://nodejs.org/)):
   ```bash
   npm install
@@ -173,10 +173,10 @@ mpei-wallpaper/
 │       ├── constants.js        # Facade coordinates, aspect presets, font & particles
 │       ├── audio-engine.js     # YM2612 + SN76489 synthesizer & sound effects
 │       ├── tracks.js           # 14 music tracks (256 steps each)
-│       ├── scene-core.js       # World state, adaptive screen, zoom & traffic
+│       ├── scene-core.js       # World state, Living Day Rhythm, Open-Meteo weather, display & traffic
 │       ├── scene-render.js     # MPEI architecture, side streets, weather & vehicles
 │       ├── scene-crowd.js      # Pedestrians, riders, smoking groups & easter eggs
-│       └── main.js             # Main loop & Android / PWA integration
+│       └── main.js             # Main loop & Wallpaper Engine / Android / PWA integration
 ├── electron-main.js            # Desktop application main window (Electron)
 ├── capacitor.config.json       # Android build configuration (Capacitor)
 ├── scripts/build-single.js     # Script to bundle all modules into a single .html
@@ -185,7 +185,7 @@ mpei-wallpaper/
 
 ### Running & Building for Platforms
 
-- **Quick Start on PC & Android / iOS Phones (No Installation):** download `mpei-single.html` from **Releases** (or open `www/index.html`) in any desktop or mobile browser. When opened via web link, you can install it as an offline fullscreen app icon via the browser menu (*"Add to Home screen"*). For desktop live wallpapers (and syncing to the **Wallpaper Engine** Android companion app), import `www/project.json` into Wallpaper Engine.
+- **Prebuilt Releases:** ready-to-run downloads are available under **Releases** for Windows (`MPEI-Portable.exe`, `MPEI-Setup.exe`), Android (`MPEI-Android.apk`), and a standalone `mpei-single.html` file (runs in any desktop or mobile browser with no install; can be installed to the home screen as an offline fullscreen PWA). For Wallpaper Engine, subscribe directly on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) or import `www/project.json` manually.
 - **Install Build Packages** (requires [Node.js LTS](https://nodejs.org/)):
   ```bash
   npm install
