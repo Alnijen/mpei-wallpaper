@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#080c14">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
   <div class="wallpaper-stage">
@@ -36,189 +37,215 @@
               <h2 class="paper-title">ПАРАМЕТРЫ АТМОСФЕРЫ</h2>
             </div>
 
-			<!-- 0. Разрешение / Формат экрана -->
-            <div class="track-bar">
-              <span class="track-label" id="aspectNameLabel">ЭКРАН: АВТО</span>
-              <div class="track-btns" role="group" aria-label="Формат экрана">
-                <button type="button" class="env-chip is-active" data-aspect="-1">АВТО</button>
-                <button type="button" class="env-chip" data-aspect="0">16:9</button>
-                <button type="button" class="env-chip" data-aspect="1">16:10</button>
-                <button type="button" class="env-chip" data-aspect="2">21:9</button>
-                <button type="button" class="env-chip" data-aspect="3">4:3</button>
-                <button type="button" class="env-chip" data-aspect="4">9:19.5</button>
-                <button type="button" class="env-chip" data-aspect="5">9:20</button>
-              </div>
+            <!-- Вкладки меню -->
+            <div class="settings-tabs" role="tablist" aria-label="Разделы настроек">
+              <button type="button" class="settings-tab-btn is-active" role="tab" aria-selected="true" data-settings-tab="weather">ПОГОДА</button>
+              <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="scene">СЦЕНА</button>
+              <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sound">ЗВУК</button>
+              <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="display">ЭКРАН</button>
             </div>
 
-            <!-- Масштаб внутри выбранного разрешения -->
-            <div class="slider-bar">
-              <span class="track-label">МАСШТАБ (%):</span>
-              <input type="range" id="zoomRange" class="paper-range" min="75" max="140" step="1" value="100">
-              <input type="number" id="zoomInput" class="paper-num-input" min="75" max="140" step="1" value="100">
-            </div>
-
-            <!-- Отступ снизу (под панель задач) -->
-            <div class="slider-bar">
-              <span class="track-label">ОТСТУП СНИЗУ (%):</span>
-              <input type="range" id="bottomOffsetRange" class="paper-range" min="0" max="10" step="0.1" value="0">
-              <input type="number" id="bottomOffsetInput" class="paper-num-input" min="0" max="10" step="0.1" value="0">
-            </div>
-
-            <!-- Затемнение фона (для читаемости ярлыков рабочего стола) -->
-            <div class="slider-bar">
-              <span class="track-label">ЗАТЕМНЕНИЕ (%):</span>
-              <input type="range" id="dimRange" class="paper-range" min="0" max="80" step="1" value="0">
-              <input type="number" id="dimInput" class="paper-num-input" min="0" max="80" step="1" value="0">
-            </div>
-
-            <!-- 1. Время года -->
-            <div class="track-bar">
-              <span class="track-label" id="seasonNameLabel">СЕЗОН: ЗИМА</span>
-              <div class="track-btns" role="group" aria-label="Выбор сезона">
-                <button type="button" class="env-chip" data-season="0">ЛЕТ</button>
-                <button type="button" class="env-chip" data-season="1">ОСН</button>
-                <button type="button" class="env-chip is-active" data-season="2">ЗИМ</button>
-                <button type="button" class="env-chip" data-season="3">ВЕС</button>
-              </div>
-            </div>
-
-            <!-- 2. Время суток -->
-            <div class="track-bar">
-              <span class="track-label" id="dayTimeNameLabel">СУТКИ: ДЕНЬ</span>
-              <div class="track-btns" role="group" aria-label="Время суток">
-                <button type="button" class="env-chip is-active" data-night="0">ДЕНЬ</button>
-                <button type="button" class="env-chip" data-night="1">НОЧЬ</button>
-                <button type="button" class="env-chip" data-night="2">АВТО</button>
-              </div>
-            </div>
-
-            <!-- Синхронизация погоды, сезона и времени суток -->
-            <div class="track-bar">
-              <span class="track-label" id="syncModeLabel">ПОГОДА И ВРЕМЯ: ВРУЧНУЮ</span>
-              <div class="track-btns" role="group" aria-label="Синхронизация погоды и времени">
-                <button type="button" class="env-chip is-active" data-sync-mode="manual">ВРУЧНУЮ</button>
-                <button type="button" class="env-chip" data-sync-mode="mpei">МЭИ (МСК)</button>
-                <button type="button" class="env-chip" data-sync-mode="custom">КООРДИНАТЫ</button>
-              </div>
-              <div class="coords-block" id="customCoordsRow" style="display: none;">
-                <div class="coords-row">
-                  <label class="coord-field"><span>Ш:</span><input type="text" id="latInput" class="paper-coord-input" value="55.755" inputmode="decimal" aria-label="Широта"></label>
-                  <label class="coord-field"><span>Д:</span><input type="text" id="lonInput" class="paper-coord-input" value="37.708" inputmode="decimal" aria-label="Долгота"></label>
+            <!-- Вкладка 1: Погода и время -->
+            <div class="settings-tab-panel is-active" data-tab-panel="weather" role="tabpanel">
+              <!-- Синхронизация погоды, сезона и времени суток -->
+              <div class="track-bar">
+                <span class="track-label" id="syncModeLabel">ПОГОДА И ВРЕМЯ: ВРУЧНУЮ</span>
+                <div class="track-btns" role="group" aria-label="Синхронизация погоды и времени">
+                  <button type="button" class="env-chip is-active" data-sync-mode="manual">ВРУЧНУЮ</button>
+                  <button type="button" class="env-chip" data-sync-mode="mpei">МЭИ (МСК)</button>
+                  <button type="button" class="env-chip" data-sync-mode="custom">КООРДИНАТЫ</button>
                 </div>
-                <div class="track-btns coords-presets" role="group" aria-label="Быстрый выбор города">
-                  <button type="button" class="env-chip" data-coord="55.755,37.708">МСК</button>
-                  <button type="button" class="env-chip" data-coord="59.934,30.335">СПБ</button>
-                  <button type="button" class="env-chip" data-coord="56.838,60.606">ЕКБ</button>
-                  <button type="button" class="env-chip" data-coord="55.008,82.936">НСК</button>
-                  <button type="button" class="env-chip" data-coord="43.115,131.885">ВЛД</button>
-                  <button type="button" class="env-chip" data-coord="-33.868,151.209">СИДНЕЙ</button>
+                <div class="coords-block" id="customCoordsRow" style="display: none;">
+                  <div class="coords-row">
+                    <label class="coord-field"><span>Ш:</span><input type="text" id="latInput" class="paper-coord-input" value="55.755" inputmode="decimal" aria-label="Широта"></label>
+                    <label class="coord-field"><span>Д:</span><input type="text" id="lonInput" class="paper-coord-input" value="37.708" inputmode="decimal" aria-label="Долгота"></label>
+                  </div>
+                  <div class="track-btns coords-presets" role="group" aria-label="Быстрый выбор города">
+                    <button type="button" class="env-chip" data-coord="55.755,37.708">МСК</button>
+                    <button type="button" class="env-chip" data-coord="59.934,30.335">СПБ</button>
+                    <button type="button" class="env-chip" data-coord="56.838,60.606">ЕКБ</button>
+                    <button type="button" class="env-chip" data-coord="55.008,82.936">НСК</button>
+                    <button type="button" class="env-chip" data-coord="43.115,131.885">ВЛД</button>
+                    <button type="button" class="env-chip" data-coord="-33.868,151.209">СИДНЕЙ</button>
+                  </div>
+                  <div class="coords-hint">В Wallpaper Engine ввод с клавиатуры (Широта / Долгота).</div>
                 </div>
-                <div class="coords-hint">В Wallpaper Engine ввод с клавиатуры (Широта / Долгота).</div>
+                <div class="live-weather-status" id="liveWeatherStatus" style="display: none;"></div>
               </div>
-              <div class="live-weather-status" id="liveWeatherStatus" style="display: none;"></div>
+
+              <!-- Время года -->
+              <div class="track-bar">
+                <span class="track-label" id="seasonNameLabel">СЕЗОН: ЗИМА</span>
+                <div class="track-btns" role="group" aria-label="Выбор сезона">
+                  <button type="button" class="env-chip" data-season="0">ЛЕТ</button>
+                  <button type="button" class="env-chip" data-season="1">ОСН</button>
+                  <button type="button" class="env-chip is-active" data-season="2">ЗИМ</button>
+                  <button type="button" class="env-chip" data-season="3">ВЕС</button>
+                </div>
+              </div>
+
+              <!-- Время суток -->
+              <div class="track-bar">
+                <span class="track-label" id="dayTimeNameLabel">СУТКИ: ДЕНЬ</span>
+                <div class="track-btns" role="group" aria-label="Время суток">
+                  <button type="button" class="env-chip is-active" data-night="0">ДЕНЬ</button>
+                  <button type="button" class="env-chip" data-night="1">НОЧЬ</button>
+                  <button type="button" class="env-chip" data-night="2">АВТО</button>
+                </div>
+              </div>
+
+              <!-- Погода -->
+              <div class="track-bar">
+                <span class="track-label" id="weatherNameLabel">ПОГОДА: ЯСНО</span>
+                <div class="track-btns weather-btns-grid" role="group" aria-label="Погода">
+                  <button type="button" class="env-chip is-active" data-weather="clear">ЯСНО</button>
+                  <button type="button" class="env-chip" data-weather="cloudy">ОБЛ</button>
+                  <button type="button" class="env-chip" data-weather="overcast">ПАСМ</button>
+                  <button type="button" class="env-chip" data-weather="fog">ТУМАН</button>
+                  <button type="button" class="env-chip" data-weather="rain">ДОЖДЬ</button>
+                  <button type="button" class="env-chip" data-weather="snow">СНЕГ</button>
+                  <button type="button" class="env-chip" data-weather="blizzard">МЕТЕЛЬ</button>
+                  <button type="button" class="env-chip" data-weather="storm">ГРОЗА</button>
+                </div>
+              </div>
+
+              <!-- Показ реальной температуры на красном табло МЭИ -->
+              <button id="tempToggleBtn" type="button" class="paper-toggle" style="margin-top: 4px;">
+                <span>Температура на часах:</span>
+                <strong id="tempStateLabel">ВКЛ</strong>
+              </button>
             </div>
 
-            <!-- 3. Погода -->
-            <div class="track-bar">
-              <span class="track-label" id="weatherNameLabel">ПОГОДА: ЯСНО</span>
-              <div class="track-btns" role="group" aria-label="Погода">
-                <button type="button" class="env-chip is-active" data-weather="clear">ЯСНО</button>
-                <button type="button" class="env-chip" data-weather="cloudy">ОБЛ</button>
-                <button type="button" class="env-chip" data-weather="overcast">ПАСМ</button>
-                <button type="button" class="env-chip" data-weather="fog">ТУМАН</button>
-                <button type="button" class="env-chip" data-weather="rain">ДОЖДЬ</button>
-                <button type="button" class="env-chip" data-weather="snow">СНЕГ</button>
-                <button type="button" class="env-chip" data-weather="blizzard">МЕТЕЛЬ</button>
-                <button type="button" class="env-chip" data-weather="storm">ГРОЗА</button>
+            <!-- Вкладка 2: Сцена и живой ритм -->
+            <div class="settings-tab-panel" data-tab-panel="scene" role="tabpanel">
+              <!-- Живой ритм дня (динамика трафика, пар МЭИ, расписания транспорта и света в окнах) -->
+              <button id="dynamicRhythmToggleBtn" type="button" class="paper-toggle" style="margin-top: 0; margin-bottom: 6px;">
+                <span>Живой ритм дня:</span>
+                <strong id="dynamicRhythmStateLabel">ВКЛ</strong>
+              </button>
+
+              <!-- Плотность прохожих (%) -->
+              <div class="slider-bar">
+                <span class="track-label">ПРОХОЖИЕ (%):</span>
+                <input type="range" id="pedRange" class="paper-range" min="0" max="100" step="1" value="50">
+                <input type="number" id="pedInput" class="paper-num-input" min="0" max="100" step="1" value="50">
+              </div>
+
+              <!-- Плотность курящих (%) -->
+              <div class="slider-bar">
+                <span class="track-label">КУРЯЩИЕ (%):</span>
+                <input type="range" id="smokerRange" class="paper-range" min="0" max="100" step="1" value="50">
+                <input type="number" id="smokerInput" class="paper-num-input" min="0" max="100" step="1" value="50">
+              </div>
+
+              <!-- Плотность авто (%) -->
+              <div class="slider-bar">
+                <span class="track-label">АВТО (ПОТОК, %):</span>
+                <input type="range" id="carRange" class="paper-range" min="0" max="100" step="1" value="50">
+                <input type="number" id="carInput" class="paper-num-input" min="0" max="100" step="1" value="50">
+              </div>
+
+              <!-- Плотность велосипедов и электросамокатов (%, кроме зимы) -->
+              <div class="slider-bar" id="riderSliderBar">
+                <span class="track-label">ВЕЛО / САМОКАТЫ (%):</span>
+                <input type="range" id="riderRange" class="paper-range" min="0" max="100" step="1" value="30">
+                <input type="number" id="riderInput" class="paper-num-input" min="0" max="100" step="1" value="30">
               </div>
             </div>
 
-			<!-- 4. Количество прохожих -->
-            <div class="slider-bar">
-              <span class="track-label">ПРОХОЖИЕ:</span>
-              <input type="range" id="pedRange" class="paper-range" min="0" max="60" step="1" value="26">
-              <input type="number" id="pedInput" class="paper-num-input" min="0" max="60" step="1" value="26">
-            </div>
-
-            <!-- 5. Количество курящих -->
-            <div class="slider-bar">
-              <span class="track-label">КУРЯЩИЕ:</span>
-              <input type="range" id="smokerRange" class="paper-range" min="0" max="30" step="1" value="13">
-              <input type="number" id="smokerInput" class="paper-num-input" min="0" max="30" step="1" value="13">
-            </div>
-
-            <!-- 6. Количество авто (в каждую сторону) -->
-            <div class="slider-bar">
-              <span class="track-label">АВТО (ПОТОК):</span>
-              <input type="range" id="carRange" class="paper-range" min="0" max="20" step="1" value="10">
-              <input type="number" id="carInput" class="paper-num-input" min="0" max="20" step="1" value="10">
-            </div>
-
-			<!-- 7. Количество велосипедов и электросамокатов (кроме зимы) -->
-            <div class="slider-bar" id="riderSliderBar">
-              <span class="track-label">ВЕЛО / САМОКАТЫ:</span>
-              <input type="range" id="riderRange" class="paper-range" min="0" max="15" step="1" value="4">
-              <input type="number" id="riderInput" class="paper-num-input" min="0" max="15" step="1" value="4">
-            </div>
-
-            <!-- CRT-сканлайны -->
-            <button id="crtToggleBtn" type="button" class="paper-toggle">
-              <span>CRT (сканлайны):</span>
-              <strong id="crtStateLabel">ВКЛ</strong>
-            </button>
-
-            <!-- Звуки интерфейса и пасхалок (отдельно от музыки) -->
-            <button id="sfxToggleBtn" type="button" class="paper-toggle" style="margin-top: 4px;">
-              <span>Звуки (интерфейс и пасхалки):</span>
-              <strong id="sfxStateLabel">ВКЛ</strong>
-            </button>
-
-            <!-- Громкость эффектов (интерфейс и пасхалки) -->
-            <div class="slider-bar" id="sfxVolSliderBar" style="margin-top: 4px;">
-              <span class="track-label">ГРОМКОСТЬ ЭФФЕКТОВ (%):</span>
-              <input type="range" id="sfxVolRange" class="paper-range" min="0" max="100" step="1" value="100">
-              <input type="number" id="sfxVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
-            </div>
-
-            <!-- Показ реальной температуры на красном табло МЭИ -->
-            <button id="tempToggleBtn" type="button" class="paper-toggle" style="margin-top: 4px;">
-              <span>Температура на часах:</span>
-              <strong id="tempStateLabel">ВКЛ</strong>
-            </button>
-
-            <!-- Единый выбор музыкального FM-трека (14 треков в 2 ровных ряда) -->
-            <div class="track-bar" id="unifiedMusicBar" style="margin-top: 6px;">
-              <div class="music-header-row">
-                <span class="track-label" id="unifiedMusicLabel">ТРЕК 1: АВРАЛ</span>
-                <button type="button" class="env-chip" id="musicOffChip">ВЫКЛ</button>
+            <!-- Вкладка 3: Музыка и звуки -->
+            <div class="settings-tab-panel" data-tab-panel="sound" role="tabpanel">
+              <!-- Единый выбор музыкального FM-трека (14 треков в 2 ровных ряда) -->
+              <div class="track-bar" id="unifiedMusicBar" style="margin-top: 2px;">
+                <div class="music-header-row">
+                  <span class="track-label" id="unifiedMusicLabel">ТРЕК 1: АВРАЛ</span>
+                  <button type="button" class="env-chip" id="musicOffChip">ВЫКЛ</button>
+                </div>
+                <div class="track-btns" role="group" aria-label="Выбор трека">
+                  <button type="button" class="env-chip is-active" data-umusic="0">1</button>
+                  <button type="button" class="env-chip" data-umusic="1">2</button>
+                  <button type="button" class="env-chip" data-umusic="2">3</button>
+                  <button type="button" class="env-chip" data-umusic="3">4</button>
+                  <button type="button" class="env-chip" data-umusic="4">5</button>
+                  <button type="button" class="env-chip" data-umusic="5">6</button>
+                  <button type="button" class="env-chip" data-umusic="6">7</button>
+                  <button type="button" class="env-chip" data-umusic="7">8</button>
+                  <button type="button" class="env-chip" data-umusic="8">9</button>
+                  <button type="button" class="env-chip" data-umusic="9">10</button>
+                  <button type="button" class="env-chip" data-umusic="10">11</button>
+                  <button type="button" class="env-chip" data-umusic="11">12</button>
+                  <button type="button" class="env-chip" data-umusic="12">13</button>
+                  <button type="button" class="env-chip" data-umusic="13">14</button>
+                </div>
+                <div class="slider-bar" style="margin-top: 6px; margin-bottom: 0;">
+                  <span class="track-label">ГРОМКОСТЬ (%):</span>
+                  <input type="range" id="musicVolRange" class="paper-range" min="0" max="100" step="1" value="100">
+                  <input type="number" id="musicVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
+                </div>
               </div>
-              <div class="track-btns" role="group" aria-label="Выбор трека">
-                <button type="button" class="env-chip is-active" data-umusic="0">1</button>
-                <button type="button" class="env-chip" data-umusic="1">2</button>
-                <button type="button" class="env-chip" data-umusic="2">3</button>
-                <button type="button" class="env-chip" data-umusic="3">4</button>
-                <button type="button" class="env-chip" data-umusic="4">5</button>
-                <button type="button" class="env-chip" data-umusic="5">6</button>
-                <button type="button" class="env-chip" data-umusic="6">7</button>
-                <button type="button" class="env-chip" data-umusic="7">8</button>
-                <button type="button" class="env-chip" data-umusic="8">9</button>
-                <button type="button" class="env-chip" data-umusic="9">10</button>
-                <button type="button" class="env-chip" data-umusic="10">11</button>
-                <button type="button" class="env-chip" data-umusic="11">12</button>
-                <button type="button" class="env-chip" data-umusic="12">13</button>
-                <button type="button" class="env-chip" data-umusic="13">14</button>
+
+              <!-- Звуки интерфейса и пасхалок (отдельно от музыки) -->
+              <button id="sfxToggleBtn" type="button" class="paper-toggle" style="margin-top: 6px;">
+                <span>Звуки (интерфейс и пасхалки):</span>
+                <strong id="sfxStateLabel">ВКЛ</strong>
+              </button>
+
+              <!-- Громкость эффектов (интерфейс и пасхалки) -->
+              <div class="slider-bar" id="sfxVolSliderBar" style="margin-top: 4px;">
+                <span class="track-label">ГРОМКОСТЬ ЭФФЕКТОВ (%):</span>
+                <input type="range" id="sfxVolRange" class="paper-range" min="0" max="100" step="1" value="100">
+                <input type="number" id="sfxVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
               </div>
-              <div class="slider-bar" style="margin-top: 6px; margin-bottom: 0;">
-                <span class="track-label">ГРОМКОСТЬ (%):</span>
-                <input type="range" id="musicVolRange" class="paper-range" min="0" max="100" step="1" value="100">
-                <input type="number" id="musicVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
+            </div>
+
+            <!-- Вкладка 4: Экран и отображение -->
+            <div class="settings-tab-panel" data-tab-panel="display" role="tabpanel">
+              <!-- Разрешение / Формат экрана -->
+              <div class="track-bar">
+                <span class="track-label" id="aspectNameLabel">ЭКРАН: АВТО</span>
+                <div class="track-btns" role="group" aria-label="Формат экрана">
+                  <button type="button" class="env-chip is-active" data-aspect="-1">АВТО</button>
+                  <button type="button" class="env-chip" data-aspect="0">16:9</button>
+                  <button type="button" class="env-chip" data-aspect="1">16:10</button>
+                  <button type="button" class="env-chip" data-aspect="2">21:9</button>
+                  <button type="button" class="env-chip" data-aspect="3">4:3</button>
+                  <button type="button" class="env-chip" data-aspect="4">9:19.5</button>
+                  <button type="button" class="env-chip" data-aspect="5">9:20</button>
+                </div>
               </div>
+
+              <!-- Масштаб внутри выбранного разрешения -->
+              <div class="slider-bar">
+                <span class="track-label">МАСШТАБ (%):</span>
+                <input type="range" id="zoomRange" class="paper-range" min="75" max="140" step="1" value="100">
+                <input type="number" id="zoomInput" class="paper-num-input" min="75" max="140" step="1" value="100">
+              </div>
+
+              <!-- Отступ снизу (под панель задач) -->
+              <div class="slider-bar">
+                <span class="track-label">ОТСТУП СНИЗУ (%):</span>
+                <input type="range" id="bottomOffsetRange" class="paper-range" min="0" max="10" step="0.1" value="0">
+                <input type="number" id="bottomOffsetInput" class="paper-num-input" min="0" max="10" step="0.1" value="0">
+              </div>
+
+              <!-- Затемнение фона (для читаемости ярлыков рабочего стола) -->
+              <div class="slider-bar">
+                <span class="track-label">ЗАТЕМНЕНИЕ (%):</span>
+                <input type="range" id="dimRange" class="paper-range" min="0" max="80" step="1" value="0">
+                <input type="number" id="dimInput" class="paper-num-input" min="0" max="80" step="1" value="0">
+              </div>
+
+              <!-- CRT-сканлайны -->
+              <button id="crtToggleBtn" type="button" class="paper-toggle" style="margin-top: 4px;">
+                <span>CRT (сканлайны):</span>
+                <strong id="crtStateLabel">ВКЛ</strong>
+              </button>
             </div>
 
             <button id="closeSettingsBtn" type="button" class="paper-btn">СКРЫТЬ</button>
 
             <div class="author-edge">
-              <span>клавиши: T / N / R / C</span>
+              <span>v1.3.0</span>
               <span>автор: <strong style="color:#1c1e22;">Alnijen</strong></span>
             </div>
           </div>
@@ -228,12 +255,12 @@
   </div>
 
   <!-- Модули приложения (подключены без ES-импортов для работы и локально, и в Electron/Capacitor) -->
-  <script src="js/constants.js?v=19"></script>
-  <script src="js/audio-engine.js?v=19"></script>
-  <script src="js/tracks.js?v=19"></script>
-  <script src="js/scene-core.js?v=19"></script>
-  <script src="js/scene-render.js?v=19"></script>
-  <script src="js/scene-crowd.js?v=19"></script>
-  <script src="js/main.js?v=19"></script>
+  <script src="js/constants.js?v=20"></script>
+  <script src="js/audio-engine.js?v=20"></script>
+  <script src="js/tracks.js?v=20"></script>
+  <script src="js/scene-core.js?v=20"></script>
+  <script src="js/scene-render.js?v=20"></script>
+  <script src="js/scene-crowd.js?v=20"></script>
+  <script src="js/main.js?v=20"></script>
 </body>
 </html>

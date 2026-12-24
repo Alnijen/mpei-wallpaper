@@ -74,13 +74,14 @@ const y = Math.round(p.y + (isPanic ? 0 : (p.jumpOffsetY || 0)));
     const isSpring = sName === 'spring';
     const isWinter = sName === 'winter';
 
-    const isSmoking = p.mode === 'smoking';
+    const isSmokingPose = p.mode === 'smoking';
+    const hasCigarette = isSmokingPose || Boolean(p.casualSmoking);
     const isBoardHold = (p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot') && p.boardDelay > 0;
     const botWaitThreshold = this.padBot >= 4 ? 364.0 : 360.0;
     const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused;
     const isFleeing = p.mode === 'fleeing' || p.mode === 'panicRun';
     const isStunned = (p.dazeTimer && p.dazeTimer > 0) || (p.stunTimer && p.stunTimer > 0);
-    const s = (isSmoking || isWaiting || isStunned) ? 0 : Math.sin(p.phase);
+    const s = (isSmokingPose || isWaiting || isStunned) ? 0 : Math.sin(p.phase);
 
     const isSideWalk = p.mode === 'sideWalkIn' || p.mode === 'sideWalkOut';
     const inArchPassage = !isSideWalk && p.y < 265.5 && p.kind !== 'panic';
@@ -259,7 +260,7 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
         ctx.fillStyle = k === 0 ? '#ffffff' : '#fde047';
         ctx.fillRect(sx, sy, 1, 1);
       }
-    } else if (isSmoking) {
+    } else if (hasCigarette && !(this.isRain && p.hasUmbrella)) {
       const cigY = headY + 1;
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(x + dir * 2, cigY, 1, 1);
@@ -1338,6 +1339,8 @@ _drawDroppedVehicle(ctx, dv) {
 
   _updateCartGroup(dt) {
     if (!this.cartGroup) {
+      const rhythm = this.getLivingRhythm ? this.getLivingRhythm() : null;
+      if (rhythm && !rhythm.allowCartGroup) return;
       this.nextCartTimer -= dt;
       if (this.nextCartTimer <= 0 && this.maxPeds > 0) {
         this._spawnCartGroup();

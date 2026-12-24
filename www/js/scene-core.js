@@ -20,6 +20,11 @@ class MpeiDesktopWallpaper {
     this.crtStateLabel = document.getElementById('crtStateLabel');
     this.tempToggleBtn = document.getElementById('tempToggleBtn');
     this.tempStateLabel = document.getElementById('tempStateLabel');
+    this.dynamicRhythmToggleBtn = document.getElementById('dynamicRhythmToggleBtn');
+    this.dynamicRhythmStateLabel = document.getElementById('dynamicRhythmStateLabel');
+    this.settingsTabBtns = Array.from(document.querySelectorAll('[data-settings-tab]'));
+    this.settingsTabPanels = Array.from(document.querySelectorAll('[data-tab-panel]'));
+    this.activeSettingsTab = 'weather';
 
     this.syncModeBtns = Array.from(document.querySelectorAll('[data-sync-mode]'));
     this.syncModeLabel = document.getElementById('syncModeLabel');
@@ -39,10 +44,14 @@ class MpeiDesktopWallpaper {
     this.riderRange = document.getElementById('riderRange');
     this.riderInput = document.getElementById('riderInput');
 
-    this.maxPeds = 26;
-    this.smokerCount = 13;
+    this.pedDensityPct = 50;
+    this.smokerDensityPct = 50;
+    this.carDensityPct = 50;
+    this.riderDensityPct = 30;
+    this.maxPeds = 55;
+    this.smokerCount = 28;
     this.maxCarsPerDir = 10;
-    this.maxRiders = 4;
+    this.maxRiders = 8;
 
     this.screenFrame = document.querySelector('.screen-frame');
     this.aspectNameLabel = document.getElementById('aspectNameLabel');
@@ -88,7 +97,10 @@ class MpeiDesktopWallpaper {
     this.lightningFlash = 0;
     this.nextLightningTimer = 11 + Math.random() * 12;
     this.showClockTemp = true;
+    this.dynamicRhythm = true;
     this.crtEnabled = true;
+    this._rhythmCache = null;
+    this._rhythmCacheKey = '';
 
     this.pinkGirl = { x: 199, y: 272, jumpY: 0, jumpVy: 0, squeakTimer: 0, heartY: 0, joinedCart: false };
     this.cartGroup = null;
@@ -118,8 +130,10 @@ class MpeiDesktopWallpaper {
     this.distantWhiteWindows = this._createDistantWhiteWindows();
 
     this.edgeLightTimer = 10 + Math.random() * 12;
+    this.porticoLightTimer = 14 + Math.random() * 18;
     this.auditoriumTimer = 14 + Math.random() * 16;
     this.distantWinTimer = 4 + Math.random() * 6;
+    this._applyInitialWindowsForRhythm();
 
     this._facadeLayerDirty = true;
     this._plazaItems = [];
@@ -311,12 +325,19 @@ class MpeiDesktopWallpaper {
     if (this._saveAudioPrefs) this._saveAudioPrefs();
   }
 
-  setMaxPeds(val) {
-    const v = Math.max(0, Math.min(60, Math.round(Number(val))));
-    if (!Number.isFinite(v)) return;
-    this.maxPeds = v;
-    const peds = this.people.filter(p => p.kind === 'ped');
-    while (peds.length > v) {
+  _pctToCount(pct, maxAbs) {
+    const p = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(p) || p <= 0) return 0;
+    return Math.max(1, Math.round((p / 100) * maxAbs));
+  }
+
+  setPedDensityPct(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(p)) return;
+    this.pedDensityPct = p;
+    this.maxPeds = this._pctToCount(p, 110);
+    const peds = this.people.filter(x => x.kind === 'ped');
+    while (peds.length > this.maxPeds) {
       const victim = peds.pop();
       const idx = this.people.indexOf(victim);
       if (idx !== -1) this.people.splice(idx, 1);
@@ -325,38 +346,40 @@ class MpeiDesktopWallpaper {
     this._savePrefs();
   }
 
-  setSmokerCount(val) {
-    const v = Math.max(0, Math.min(30, Math.round(Number(val))));
-    if (!Number.isFinite(v)) return;
-    this.smokerCount = v;
-    const smokers = this.people.filter(p => p.kind === 'smoker');
-    if (v === 0) {
-      this.people = this.people.filter(p => p.kind !== 'smoker');
-    } else if (smokers.length > v) {
-      for (let k = smokers.length - 1; k >= v; k--) {
+  setSmokerDensityPct(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(p)) return;
+    this.smokerDensityPct = p;
+    this.smokerCount = this._pctToCount(p, 55);
+    const smokers = this.people.filter(x => x.kind === 'smoker');
+    if (this.smokerCount === 0) {
+      this.people = this.people.filter(x => x.kind !== 'smoker');
+    } else if (smokers.length > this.smokerCount) {
+      for (let k = smokers.length - 1; k >= this.smokerCount; k--) {
         const idx = this.people.indexOf(smokers[k]);
         if (idx !== -1) this.people.splice(idx, 1);
       }
-    } else if (smokers.length > 0 && smokers.length < v) {
-      this._spawnSmokingCrowd(v - smokers.length);
+    } else if (smokers.length < this.smokerCount) {
+      this.nextSmokeEventTimer = Math.min(this.nextSmokeEventTimer || 0, 0.4);
     }
     this._syncEnvUI();
     this._savePrefs();
   }
 
-  setMaxCarsPerDir(val) {
-    const v = Math.max(0, Math.min(20, Math.round(Number(val))));
-    if (!Number.isFinite(v)) return;
-    this.maxCarsPerDir = v;
+  setCarDensityPct(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(p)) return;
+    this.carDensityPct = p;
+    this.maxCarsPerDir = this._pctToCount(p, 20);
     for (const d of [-1, 1]) {
       const laneCars = this.cars.filter(c => c.dir === d);
-      while (laneCars.length > v) {
+      while (laneCars.length > this.maxCarsPerDir) {
         const victim = laneCars.pop();
         const idx = this.cars.indexOf(victim);
         if (idx !== -1) this.cars.splice(idx, 1);
       }
     }
-    if (v === 0) {
+    if (this.maxCarsPerDir === 0) {
       this.sideCars = [];
       this.distantCars = [];
     }
@@ -364,18 +387,35 @@ class MpeiDesktopWallpaper {
     this._savePrefs();
   }
 
-  setMaxRiders(val) {
-    const v = Math.max(0, Math.min(15, Math.round(Number(val))));
-    if (!Number.isFinite(v)) return;
-    this.maxRiders = v;
-    const riders = this.people.filter(p => p.isRider);
-    while (riders.length > v) {
+  setRiderDensityPct(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(p)) return;
+    this.riderDensityPct = p;
+    this.maxRiders = this._pctToCount(p, 28);
+    const riders = this.people.filter(x => x.isRider);
+    while (riders.length > this.maxRiders) {
       const victim = riders.pop();
       const idx = this.people.indexOf(victim);
       if (idx !== -1) this.people.splice(idx, 1);
     }
     this._syncEnvUI();
     this._savePrefs();
+  }
+
+  setMaxPeds(val) {
+    this.setPedDensityPct(Math.round((Math.max(0, Math.min(110, Number(val))) / 110) * 100));
+  }
+
+  setSmokerCount(val) {
+    this.setSmokerDensityPct(Math.round((Math.max(0, Math.min(55, Number(val))) / 55) * 100));
+  }
+
+  setMaxCarsPerDir(val) {
+    this.setCarDensityPct(Math.round((Math.max(0, Math.min(20, Number(val))) / 20) * 100));
+  }
+
+  setMaxRiders(val) {
+    this.setRiderDensityPct(Math.round((Math.max(0, Math.min(28, Number(val))) / 28) * 100));
   }
 
   _loadPrefs() {
@@ -415,11 +455,32 @@ class MpeiDesktopWallpaper {
       if (Number.isFinite(p.customLat)) this.customLat = Math.max(-90, Math.min(90, Math.round(p.customLat * 1000) / 1000));
       if (Number.isFinite(p.customLon)) this.customLon = Math.max(-180, Math.min(180, Math.round(p.customLon * 1000) / 1000));
       if (typeof p.showClockTemp === 'boolean') this.showClockTemp = p.showClockTemp;
+      if (typeof p.dynamicRhythm === 'boolean') this.dynamicRhythm = p.dynamicRhythm;
       if (typeof p.crtEnabled === 'boolean') this.crtEnabled = p.crtEnabled;
-      if (Number.isFinite(p.maxPeds)) this.maxPeds = Math.max(0, Math.min(60, Math.round(p.maxPeds)));
-      if (Number.isFinite(p.smokerCount)) this.smokerCount = Math.max(0, Math.min(30, Math.round(p.smokerCount)));
-      if (Number.isFinite(p.maxCarsPerDir)) this.maxCarsPerDir = Math.max(0, Math.min(20, Math.round(p.maxCarsPerDir)));
-      if (Number.isFinite(p.maxRiders)) this.maxRiders = Math.max(0, Math.min(15, Math.round(p.maxRiders)));
+      if (Number.isFinite(p.pedDensityPct)) {
+        this.pedDensityPct = Math.max(0, Math.min(100, Math.round(p.pedDensityPct)));
+      } else if (Number.isFinite(p.maxPeds)) {
+        this.pedDensityPct = Math.max(0, Math.min(100, Math.round((p.maxPeds / 60) * 100)));
+      }
+      if (Number.isFinite(p.smokerDensityPct)) {
+        this.smokerDensityPct = Math.max(0, Math.min(100, Math.round(p.smokerDensityPct)));
+      } else if (Number.isFinite(p.smokerCount)) {
+        this.smokerDensityPct = Math.max(0, Math.min(100, Math.round((p.smokerCount / 30) * 100)));
+      }
+      if (Number.isFinite(p.carDensityPct)) {
+        this.carDensityPct = Math.max(0, Math.min(100, Math.round(p.carDensityPct)));
+      } else if (Number.isFinite(p.maxCarsPerDir)) {
+        this.carDensityPct = Math.max(0, Math.min(100, Math.round((p.maxCarsPerDir / 20) * 100)));
+      }
+      if (Number.isFinite(p.riderDensityPct)) {
+        this.riderDensityPct = Math.max(0, Math.min(100, Math.round(p.riderDensityPct)));
+      } else if (Number.isFinite(p.maxRiders)) {
+        this.riderDensityPct = Math.max(0, Math.min(100, Math.round((p.maxRiders / 15) * 100)));
+      }
+      this.maxPeds = this._pctToCount(this.pedDensityPct, 110);
+      this.smokerCount = this._pctToCount(this.smokerDensityPct, 55);
+      this.maxCarsPerDir = this._pctToCount(this.carDensityPct, 20);
+      this.maxRiders = this._pctToCount(this.riderDensityPct, 28);
     } catch (e) {}
   }
 
@@ -439,7 +500,12 @@ class MpeiDesktopWallpaper {
         customLat: this.customLat,
         customLon: this.customLon,
         showClockTemp: this.showClockTemp,
+        dynamicRhythm: this.dynamicRhythm,
         crtEnabled: this.crtEnabled,
+        pedDensityPct: this.pedDensityPct,
+        smokerDensityPct: this.smokerDensityPct,
+        carDensityPct: this.carDensityPct,
+        riderDensityPct: this.riderDensityPct,
         maxPeds: this.maxPeds,
         smokerCount: this.smokerCount,
         maxCarsPerDir: this.maxCarsPerDir,
@@ -523,6 +589,7 @@ class MpeiDesktopWallpaper {
       const d = new Date(Date.now() + offsetSec * 1000);
       return {
         month: d.getUTCMonth(),
+        dayOfWeek: d.getUTCDay(),
         hours: d.getUTCHours(),
         minutes: d.getUTCMinutes(),
         seconds: d.getUTCSeconds()
@@ -531,10 +598,476 @@ class MpeiDesktopWallpaper {
     const d = new Date();
     return {
       month: d.getMonth(),
+      dayOfWeek: d.getDay(),
       hours: d.getHours(),
       minutes: d.getMinutes(),
       seconds: d.getSeconds()
     };
+  }
+
+  _interpDayCurve(pts, mins) {
+    const m = ((mins % 1440) + 1440) % 1440;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      let aM = a[0], bM = b[0];
+      let cur = m;
+      if (bM <= aM) {
+        bM += 1440;
+        if (cur < aM) cur += 1440;
+      }
+      if (cur >= aM && cur <= bM) {
+        const t = bM === aM ? 0 : (cur - aM) / (bM - aM);
+        // Мягкая S-кривая (smoothstep) для плавных переходов без резких изломов
+        const s = t * t * (3 - 2 * t);
+        return a[1] + (b[1] - a[1]) * s;
+      }
+    }
+    return 1.0;
+  }
+
+  getLivingRhythm(forceRecalc = false) {
+    if (!this.dynamicRhythm) {
+      return {
+        enabled: false,
+        pedMult: 1.0,
+        carMult: 1.0,
+        smokerMult: 1.0,
+        riderMult: 1.0,
+        maxRovers: 1,
+        roverIntervalScale: 1.0,
+        courierChance: 0.09,
+        allowBus: true,
+        allowTram: true,
+        nightSweeperOnly: false,
+        mpeiWingLitRatio: 0.72,
+        mpeiPorticoLitRatio: 1.0,
+        mpeiAudLitRatio: 0.72,
+        wingSilMax: 5,
+        porticoSilMax: 3,
+        porticoSilInterval: 1.0,
+        resLitRatio: 0.50,
+        shopLitRatio: 0.80,
+        archEnterBias: 1.0,
+        archExitBias: 1.0,
+        pedSpeedBoost: 1.0,
+        allowCartGroup: true,
+        allowPinkGirl: true,
+        isDeepNight: false,
+        isSunday: false
+      };
+    }
+
+    let mins, dayOfWeek;
+    if (this.timeMode === 'manual') {
+      // Ручной режим (вариант 2): фиксированный дневной или ночной профиль
+      dayOfWeek = 3; // типовой будний день (среда)
+      mins = this.isNight ? (0 * 60 + 35) : (13 * 60 + 20);
+    } else {
+      const loc = this.getLocationDate();
+      dayOfWeek = loc.dayOfWeek;
+      mins = loc.hours * 60 + loc.minutes;
+    }
+
+    const cacheKey = `${this.timeMode}_${this.isNight ? 1 : 0}_${dayOfWeek}_${mins}`;
+    if (!forceRecalc && this._rhythmCache && this._rhythmCacheKey === cacheKey) {
+      return this._rhythmCache;
+    }
+
+    const isSunday = dayOfWeek === 0;
+    const isSaturday = dayOfWeek === 6;
+    const isWeekend = isSunday || isSaturday;
+    const isDeepNight = mins >= 30 && mins < 350; // 00:30 – 05:50
+
+    // 1. Точное расписание общественного транспорта (будни и выходные)
+    // Будни: автобусы 05:51–01:53, трамваи 05:53–01:17
+    // Выходные: автобусы 05:51–02:05, трамваи 07:11–01:41
+    const allowBus = isWeekend
+      ? (mins >= 5 * 60 + 51 || mins <= 2 * 60 + 5)
+      : (mins >= 5 * 60 + 51 || mins <= 1 * 60 + 53);
+    const allowTram = isWeekend
+      ? (mins >= 7 * 60 + 11 || mins <= 1 * 60 + 41)
+      : (mins >= 5 * 60 + 53 || mins <= 1 * 60 + 17);
+    const nightSweeperOnly = !allowTram;
+
+    // 2. Расписание пар МЭИ (будни = 1.0, суббота = 0.55, воскресенье = 0)
+    const classes = [
+      { start: 9 * 60 + 20,  end: 10 * 60 + 50, w: 1.00 },
+      { start: 11 * 60 + 10, end: 12 * 60 + 45, w: 1.00 },
+      { start: 13 * 60 + 45, end: 15 * 60 + 20, w: 0.95 },
+      { start: 15 * 60 + 35, end: 17 * 60 + 10, w: 0.85 },
+      { start: 17 * 60 + 20, end: 18 * 60 + 50, w: 0.52 },
+      { start: 18 * 60 + 55, end: 20 * 60 + 25, w: 0.30 },
+      { start: 20 * 60 + 30, end: 22 * 60 + 0,  w: 0.22 }
+    ];
+
+    let rushIn = 0;      // за 20 мин до пары и 5 мин после начала
+    let rushOut = 0;     // за 10 мин до конца пары и на перемене
+    let inClassCalm = 0; // спокойное время во время пары
+    let lunchBreak = 0;  // большой обеденный перерыв 12:45–13:45
+
+    if (!isSunday) {
+      const satFactor = isSaturday ? 0.55 : 1.0;
+      for (let i = 0; i < classes.length; i++) {
+        const cl = classes[i];
+        // В субботу вечерние пары (6 и 7) почти отсутствуют
+        const w = cl.w * (isSaturday && i >= 5 ? 0.12 : satFactor);
+
+        // Приход на пару: start-20 .. start+5 (пик за 6 мин до начала)
+        if (mins >= cl.start - 20 && mins <= cl.start + 5) {
+          const peak = cl.start - 6;
+          const span = mins <= peak ? 14 : 11;
+          const v = Math.max(0, 1 - Math.abs(mins - peak) / span);
+          rushIn = Math.max(rushIn, v * w);
+        }
+        // Выход с пары: end-10 .. end+12 (пик на end+1)
+        if (mins >= cl.end - 10 && mins <= cl.end + 12) {
+          const peak = cl.end + 1;
+          const span = 11;
+          const v = Math.max(0, 1 - Math.abs(mins - peak) / span);
+          rushOut = Math.max(rushOut, v * w);
+        }
+        // Во время самой пары: start+6 .. end-11
+        if (mins > cl.start + 5 && mins < cl.end - 10) {
+          inClassCalm = Math.max(inClassCalm, w);
+        }
+      }
+      // Большой обеденный перерыв 12:45 – 13:45
+      if (mins >= 12 * 60 + 40 && mins <= 13 * 60 + 45) {
+        const center = 13 * 60 + 12;
+        const v = Math.max(0.35, 1 - Math.abs(mins - center) / 40);
+        lunchBreak = v * satFactor;
+      }
+    }
+
+    // 3. Базовая процентная кривая машин (0.0..1.0 от ползунка: 100% в вечерний час пик, ~65% днём, ~11% ночью)
+    let carMult = this._interpDayCurve([
+      [0,        0.18],
+      [120,      0.12],
+      [270,      0.11],
+      [360,      0.28],
+      [450,      0.62],
+      [525,      0.92], // 08:45 утренний час пик
+      [630,      0.65],
+      [840,      0.65],
+      [1000,     0.78],
+      [1095,     1.00], // 18:15 вечерний час пик (100% от ползунка)
+      [1200,     0.64],
+      [1320,     0.38],
+      [1410,     0.22]
+    ], mins);
+    if (isWeekend && mins >= 390 && mins <= 660) {
+      carMult *= 0.78;
+    } else if (isSunday && mins > 660 && mins < 1200) {
+      carMult *= 0.86;
+    }
+    carMult = Math.max(0.08, Math.min(1.0, carMult));
+
+    // 4. Пешеходы: процентная кривая (0.0..1.0 от ползунка: 100% на переменах/обеде, ~55-60% во время пары, ~10% ночью)
+    let pedBase = this._interpDayCurve([
+      [0,        0.14],
+      [120,      0.10],
+      [270,      0.09],
+      [360,      0.18],
+      [450,      0.40],
+      [540,      0.64],
+      [780,      0.66],
+      [1050,     0.64],
+      [1170,     0.50],
+      [1290,     0.32],
+      [1380,     0.18]
+    ], mins);
+    let pedMult = pedBase;
+    if (isSunday) {
+      // В воскресенье спокойный городской выходной (без студенческих волн)
+      if (mins >= 480 && mins <= 1260) pedMult = pedBase * 0.74;
+    } else {
+      pedMult = pedBase
+        + rushIn * 0.38
+        + rushOut * 0.34
+        + lunchBreak * 0.28
+        - inClassCalm * 0.12;
+    }
+    pedMult = Math.max(0.08, Math.min(1.0, pedMult));
+
+    // 5. Курящие (0.0..1.0 от ползунка): корпус МЭИ открыт 08:00–22:00; пик на дневных переменах/обеде, мало вечером (<=20%), 0 ночью
+    let smokerMult = 0;
+    if (mins >= 470 && mins <= 1330) {
+      const isEveningHomeRush = mins >= 1020 && mins <= 1170; // 17:00–19:30 все спешат домой
+      if (isSunday) {
+        smokerMult = (mins >= 570 && mins <= 1140) ? 0.12 : 0;
+      } else {
+        const dayCurve = this._interpDayCurve([
+          [470,  0.0],
+          [530,  0.48], // перед 1-й парой
+          [600,  0.30],
+          [800,  0.40],
+          [980,  0.32],
+          [1040, 0.16], // 17:20 вечер — мало курящих
+          [1140, 0.13],
+          [1240, 0.11],
+          [1330, 0.0]
+        ], mins);
+        const breakBoost = isEveningHomeRush
+          ? (rushOut * 0.10)
+          : (rushOut * 0.56 + lunchBreak * 0.62 + rushIn * 0.24);
+        smokerMult = Math.max(0, (dayCurve + breakBoost - inClassCalm * 0.10) * (isSaturday ? 0.55 : 1.0));
+        if (isEveningHomeRush) smokerMult = Math.min(smokerMult, 0.20);
+        smokerMult = Math.min(1.0, smokerMult);
+      }
+    }
+
+    // 6. Вело и самокаты (0.0..1.0 от ползунка: ночью почти нет, 100% в тёплый дневной/вечерний пик)
+    const riderMult = Math.max(0, Math.min(1.0, this._interpDayCurve([
+      [0,    0.08],
+      [120,  0.0],
+      [360,  0.12],
+      [510,  0.68],
+      [780,  0.90],
+      [1080, 1.00],
+      [1260, 0.52],
+      [1380, 0.16]
+    ], mins)));
+
+    // 7. Роботы-доставщики Яндекса: 0 глубокой ночью, до 2 в обед и ужин
+    let maxRovers = 1;
+    let roverIntervalScale = 1.0;
+    if (mins < 390 || mins >= 1410) {
+      // 23:30 – 06:30 роботов 0
+      maxRovers = 0;
+      roverIntervalScale = 2.0;
+    } else if ((mins >= 690 && mins <= 930) || (mins >= 1050 && mins <= 1290)) {
+      // 11:30–15:30 (обеды) и 17:30–21:30 (ужины) — до 2 роботов, выезжают почаще
+      maxRovers = 2;
+      roverIntervalScale = 0.65;
+    } else if (mins >= 1290) {
+      maxRovers = 1;
+      roverIntervalScale = 1.55;
+    } else {
+      maxRovers = 1;
+      roverIntervalScale = 1.15;
+    }
+
+    // 7б. Курьеры-люди на электровелосипедах (доля в потоке: 1–2% ночью, пики в обед 11:30–15:30 и ужин 17:30–22:00)
+    const courierChance = this._interpDayCurve([
+      [0,    0.03],
+      [90,   0.015], // 01:30
+      [240,  0.01],  // 04:00 редкий ночной курьер
+      [420,  0.02],  // 07:00
+      [510,  0.06],  // 08:30 утро
+      [660,  0.08],  // 11:00
+      [780,  0.14],  // 13:00 обеденный пик
+      [930,  0.12],  // 15:30
+      [1005, 0.09],  // 16:45 между пиками
+      [1140, 0.16],  // 19:00 вечерний пик ужинов
+      [1290, 0.14],  // 21:30
+      [1350, 0.05],  // 22:30 спад
+      [1420, 0.03]   // 23:40
+    ], mins);
+
+    // 8. Окна и силуэты МЭИ (главный корпус работает с 08:00 до 22:00):
+    // В нерабочее время (22:15 – 07:45): крылья и угловые аудитории 0%, силуэтов 0, симметричный дежурный свет во всех 5 центральных окнах портика на каждом этаже!
+    // В воскресенье днём (08:00–22:00): работают сотрудники, часть аудиторий горит (~24%), основная жизнь и свет — в центральной части!
+    let mpeiWingLitRatio, mpeiPorticoLitRatio, mpeiAudLitRatio, wingSilMax, porticoSilMax;
+    if (mins < 465 || mins >= 1335) {
+      // 22:15 – 07:45: МЭИ закрыт — симметричный дежурный свет в 5 центральных окнах портика, 0 силуэтов
+      mpeiWingLitRatio = 0.0;
+      mpeiAudLitRatio = 0.0;
+      mpeiPorticoLitRatio = 1.0;
+      wingSilMax = 0;
+      porticoSilMax = 0;
+    } else if (isSunday) {
+      // Воскресенье (08:00–22:00): сотрудники работают днём и вечером преимущественно в центральной части + часть аудиторий
+      const workCurve = this._interpDayCurve([
+        [465,  0.0],  // 07:45 открытие
+        [510,  0.50], // 08:30
+        [660,  1.0],  // 11:00
+        [1050, 0.90], // 17:30
+        [1200, 0.55], // 20:00
+        [1315, 0.25], // 21:55 до 22:00
+        [1335, 0.0]   // 22:15 закрыто
+      ], mins);
+      mpeiPorticoLitRatio = 1.0;
+      mpeiWingLitRatio = 0.24 * workCurve;
+      mpeiAudLitRatio = 0.20 * workCurve;
+      wingSilMax = workCurve > 0.45 ? 1 : 0;
+      porticoSilMax = workCurve > 0.20 ? 2 : 0;
+    } else {
+      const satLight = isSaturday ? 0.62 : 1.0;
+      mpeiWingLitRatio = this._interpDayCurve([
+        [465,  0.0],  // 07:45 открывается корпус
+        [485,  0.26], // 08:05 начало работы МЭИ
+        [555,  0.84], // 09:15 к 1-й паре
+        [960,  0.86], // 16:00 разгар учебного дня
+        [1040, 0.68], // 17:20 (5-я пара)
+        [1140, 0.42], // 19:00 (вечерники)
+        [1260, 0.26], // 21:00 (последняя пара до 22:00)
+        [1315, 0.18], // 21:55 окончание последней пары
+        [1335, 0.0]   // 22:15 корпус закрыт
+      ], mins) * satLight;
+      if (isSaturday && mins > 1080) mpeiWingLitRatio *= 0.35;
+
+      mpeiAudLitRatio = Math.min(0.90, mpeiWingLitRatio * 1.02);
+      mpeiPorticoLitRatio = 1.0;
+
+      if (mins < 480 || mins > 1320) {
+        wingSilMax = 0;
+        porticoSilMax = 0;
+      } else if (mins >= 530 && mins <= 1050) {
+        wingSilMax = isSaturday ? 3 : 5;
+        porticoSilMax = isSaturday ? 2 : (rushIn > 0.25 || rushOut > 0.25 || lunchBreak > 0.25 ? 4 : 3);
+      } else {
+        wingSilMax = isSaturday ? 1 : 2;
+        porticoSilMax = isSaturday ? 1 : 2;
+      }
+    }
+
+    // 9. Жилые дома (ЖК «Лефортово Парк» и дом № 19) и витрины 1-го этажа
+    const resLitRatio = this._interpDayCurve([
+      [0,    0.26],
+      [90,   0.15],
+      [270,  0.12],
+      [390,  0.42],
+      [480,  0.52],
+      [600,  0.30],
+      [960,  0.35],
+      [1080, 0.78], // 18:00 возвращаются домой
+      [1230, 0.86], // 20:30 пик домашнего уюта
+      [1350, 0.58], // 22:30
+      [1410, 0.34]
+    ], mins);
+    const shopLitRatio = (mins >= 450 && mins <= 1365) ? 0.84 : 0.22; // 07:30–22:45 витрины горят
+
+    // 10. Поток в арки / из арок МЭИ и скорость бегущих к началу пары (корпус открыт 08:00–22:00)
+    let archEnterBias = 1.0;
+    let archExitBias = 1.0;
+    let pedSpeedBoost = 1.0;
+    if (mins < 475 || mins >= 1330) {
+      archEnterBias = 0.02;
+      archExitBias = 0.02;
+    } else if (isSunday) {
+      archEnterBias = 0.28;
+      archExitBias = 0.28;
+    } else {
+      archEnterBias = Math.min(2.10, 0.75 + rushIn * 1.15 + lunchBreak * 0.85 - inClassCalm * 0.25);
+      archExitBias = Math.min(2.15, 0.75 + rushOut * 1.20 + lunchBreak * 0.95 - inClassCalm * 0.25);
+      pedSpeedBoost = 1.0 + rushIn * 0.18 + rushOut * 0.08 + lunchBreak * 0.06;
+    }
+
+    const mpeiOpen = mins >= 480 && mins < 1320; // МЭИ работает с 08:00 до 22:00
+    const allowPinkGirl = mpeiOpen;
+    const allowCartGroup = !isSunday && mpeiOpen;
+
+    this._rhythmCache = {
+      enabled: true,
+      mins,
+      dayOfWeek,
+      pedMult,
+      carMult,
+      smokerMult,
+      riderMult,
+      maxRovers,
+      roverIntervalScale,
+      courierChance,
+      allowBus,
+      allowTram,
+      nightSweeperOnly,
+      mpeiWingLitRatio,
+      mpeiPorticoLitRatio,
+      mpeiAudLitRatio,
+      wingSilMax,
+      porticoSilMax,
+      porticoSilInterval: (rushIn > 0.25 || rushOut > 0.25 || lunchBreak > 0.25) ? 0.65 : 1.0,
+      resLitRatio,
+      shopLitRatio,
+      archEnterBias,
+      archExitBias,
+      pedSpeedBoost,
+      allowCartGroup,
+      allowPinkGirl,
+      isDeepNight,
+      isSunday
+    };
+    this._rhythmCacheKey = cacheKey;
+    return this._rhythmCache;
+  }
+
+  _getEffectiveMaxPeds() {
+    if (this.maxPeds <= 0) return 0;
+    const r = this.getLivingRhythm();
+    if (!r.enabled) return this.maxPeds;
+    const minFloor = Math.min(this.maxPeds, 3);
+    return Math.min(this.maxPeds, Math.max(minFloor, Math.round(this.maxPeds * r.pedMult)));
+  }
+
+  _getEffectiveMaxCars() {
+    if (this.maxCarsPerDir <= 0) return 0;
+    const r = this.getLivingRhythm();
+    if (!r.enabled) return this.maxCarsPerDir;
+    const minFloor = Math.min(this.maxCarsPerDir, 1);
+    return Math.min(this.maxCarsPerDir, Math.max(minFloor, Math.round(this.maxCarsPerDir * r.carMult)));
+  }
+
+  _getEffectiveSmokerCount() {
+    if (this.smokerCount <= 0) return 0;
+    const r = this.getLivingRhythm();
+    if (!r.enabled) return this.smokerCount;
+    if (r.smokerMult <= 0.02) return 0;
+    return Math.min(this.smokerCount, Math.max(2, Math.round(this.smokerCount * r.smokerMult)));
+  }
+
+  _getEffectiveMaxRiders() {
+    if (this.maxRiders <= 0 || this.season === 'winter') return 0;
+    const r = this.getLivingRhythm();
+    if (!r.enabled) return this.maxRiders;
+    if (r.riderMult <= 0.04) return 0;
+    return Math.min(this.maxRiders, Math.max(1, Math.round(this.maxRiders * r.riderMult)));
+  }
+
+  _applyInitialWindowsForRhythm() {
+    const r = this.getLivingRhythm(true);
+    if (this.wingWindows) {
+      for (let i = 0; i < this.wingWindows.length; i++) {
+        const w = this.wingWindows[i];
+        w.pendingOff = false;
+        w.lit = Math.random() < r.mpeiWingLitRatio;
+        if (!w.lit || r.wingSilMax === 0) w.guest = null;
+      }
+    }
+    if (this.porticoWindows) {
+      // Все 5 центральных окон портика на каждом этаже горят симметрично (x = 237, 275, 313, 351, 389)
+      const targetLit = Math.round(this.porticoWindows.length * r.mpeiPorticoLitRatio);
+      for (let i = 0; i < this.porticoWindows.length; i++) {
+        this.porticoWindows[i].lit = i < targetLit;
+      }
+    }
+    if (this.auditoriumRows) {
+      for (let i = 0; i < this.auditoriumRows.length; i++) {
+        this.auditoriumRows[i].lit = Math.random() < r.mpeiAudLitRatio;
+      }
+    }
+    if (this.sideRisalitLit) {
+      const p = r.mpeiWingLitRatio;
+      this.sideRisalitLit = p <= 0.05
+        ? [false, false, false, false]
+        : [
+          Math.random() < Math.min(0.9, p + 0.15),
+          Math.random() < Math.min(0.9, p + 0.15),
+          Math.random() < Math.min(0.9, p + 0.25),
+          Math.random() < Math.min(0.9, p + 0.15)
+        ];
+    }
+    if (this.distantWhiteWindows) {
+      for (let i = 0; i < this.distantWhiteWindows.length; i++) {
+        const w = this.distantWhiteWindows[i];
+        const isShop = w.kind === 'shop' || w.kind === 'house19_shop';
+        w.lit = Math.random() < (isShop ? r.shopLitRatio : r.resLitRatio);
+      }
+    }
+    if (r.porticoSilMax === 0 && this.silhouettes) {
+      this.silhouettes.length = 0;
+    }
+    this._facadeLayerDirty = true;
   }
 
   _computeCalendarSeasonIdx(month, lat = MPEI_COORDS.lat) {
@@ -898,6 +1431,8 @@ class MpeiDesktopWallpaper {
   setNight(flag) {
     this.timeMode = 'manual';
     this.isNight = Boolean(flag);
+    this._rhythmCacheKey = '';
+    this._applyInitialWindowsForRhythm();
     this.skyOverscan = this._getSkyCanvas();
     this._syncEnvUI();
     this._savePrefs();
@@ -918,7 +1453,9 @@ class MpeiDesktopWallpaper {
         this.realWeatherKey = '';
       }
     }
+    this._rhythmCacheKey = '';
     this._updateAutoTimeAndSeason(false);
+    this._applyInitialWindowsForRhythm();
     if (this.isRealisticMode()) {
       this._fetchRealWeather(false);
     }
@@ -984,6 +1521,35 @@ class MpeiDesktopWallpaper {
     this._clockCacheKey = '';
     this._syncEnvUI();
     this._savePrefs();
+  }
+
+  setDynamicRhythm(flag) {
+    this.dynamicRhythm = Boolean(flag);
+    this._rhythmCacheKey = '';
+    this._applyInitialWindowsForRhythm();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  _setSettingsTab(tabId) {
+    if (!tabId) return;
+    this.activeSettingsTab = tabId;
+    if (this.settingsTabBtns) {
+      this.settingsTabBtns.forEach((btn) => {
+        const active = btn.getAttribute('data-settings-tab') === tabId;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+    if (this.settingsTabPanels) {
+      this.settingsTabPanels.forEach((panel) => {
+        const active = panel.getAttribute('data-tab-panel') === tabId;
+        panel.classList.toggle('is-active', active);
+      });
+    }
+    if (this.settingsSheet) {
+      this.settingsSheet.scrollTop = 0;
+    }
   }
 
   _armMenuClickGuard(ms = 500) {
@@ -1052,6 +1618,9 @@ class MpeiDesktopWallpaper {
     if (this.tempStateLabel) {
       this.tempStateLabel.textContent = this.showClockTemp ? 'ВКЛ' : 'ВЫКЛ';
     }
+    if (this.dynamicRhythmStateLabel) {
+      this.dynamicRhythmStateLabel.textContent = this.dynamicRhythm ? 'ВКЛ' : 'ВЫКЛ';
+    }
 
     this.seasonBtns.forEach((b) => {
       b.classList.toggle('is-active', parseInt(b.getAttribute('data-season'), 10) === this.seasonIdx);
@@ -1067,14 +1636,14 @@ class MpeiDesktopWallpaper {
       });
     }
 
-    if (this.pedRange) this.pedRange.value = String(this.maxPeds);
-    if (this.pedInput) this.pedInput.value = String(this.maxPeds);
-    if (this.smokerRange) this.smokerRange.value = String(this.smokerCount);
-    if (this.smokerInput) this.smokerInput.value = String(this.smokerCount);
-    if (this.carRange) this.carRange.value = String(this.maxCarsPerDir);
-    if (this.carInput) this.carInput.value = String(this.maxCarsPerDir);
-    if (this.riderRange) this.riderRange.value = String(this.maxRiders);
-    if (this.riderInput) this.riderInput.value = String(this.maxRiders);
+    if (this.pedRange) this.pedRange.value = String(this.pedDensityPct);
+    if (this.pedInput) this.pedInput.value = String(this.pedDensityPct);
+    if (this.smokerRange) this.smokerRange.value = String(this.smokerDensityPct);
+    if (this.smokerInput) this.smokerInput.value = String(this.smokerDensityPct);
+    if (this.carRange) this.carRange.value = String(this.carDensityPct);
+    if (this.carInput) this.carInput.value = String(this.carDensityPct);
+    if (this.riderRange) this.riderRange.value = String(this.riderDensityPct);
+    if (this.riderInput) this.riderInput.value = String(this.riderDensityPct);
     if (this.riderSliderBar) {
       this.riderSliderBar.style.opacity = isWinter ? '0.42' : '1';
       this.riderSliderBar.style.pointerEvents = isWinter ? 'none' : 'auto';
@@ -1316,31 +1885,29 @@ class MpeiDesktopWallpaper {
         this.setShowClockTemp(!this.showClockTemp);
       });
     }
+    if (this.dynamicRhythmToggleBtn) {
+      this.dynamicRhythmToggleBtn.addEventListener('click', () => {
+        this.setDynamicRhythm(!this.dynamicRhythm);
+      });
+    }
+    if (this.settingsTabBtns) {
+      this.settingsTabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tabId = btn.getAttribute('data-settings-tab');
+          if (tabId) this._setSettingsTab(tabId);
+        });
+      });
+    }
 
-    bindRangeNumberPair(this.pedRange, this.pedInput, 0, 60, false, (v) => this.setMaxPeds(v));
-    bindRangeNumberPair(this.smokerRange, this.smokerInput, 0, 30, false, (v) => this.setSmokerCount(v));
-    bindRangeNumberPair(this.carRange, this.carInput, 0, 20, false, (v) => this.setMaxCarsPerDir(v));
-    bindRangeNumberPair(this.riderRange, this.riderInput, 0, 15, false, (v) => this.setMaxRiders(v));
+    bindRangeNumberPair(this.pedRange, this.pedInput, 0, 100, false, (v) => this.setPedDensityPct(v));
+    bindRangeNumberPair(this.smokerRange, this.smokerInput, 0, 100, false, (v) => this.setSmokerDensityPct(v));
+    bindRangeNumberPair(this.carRange, this.carInput, 0, 100, false, (v) => this.setCarDensityPct(v));
+    bindRangeNumberPair(this.riderRange, this.riderInput, 0, 100, false, (v) => this.setRiderDensityPct(v));
 
     window.addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT') return;
       if (e.repeat) return;
-      if (e.code === 'Escape') { this.toggleSettings(false); return; }
-      if (e.code === 'KeyT') { this.setSeason(this.seasonIdx + 1); return; }
-      if (e.code === 'KeyN') { this.setNight(!this.isNight); return; }
-      if (e.code === 'KeyR') {
-        const curIdx = WEATHER_MODES.findIndex(w => w.id === this.weatherType);
-        const nextW = WEATHER_MODES[(curIdx + 1) % WEATHER_MODES.length].id;
-        this.setWeather(nextW);
-        return;
-      }
-      if (e.code === 'KeyC') { this.setCrt(!this.crtEnabled); }
-      if (e.code === 'KeyF') {
-        if (this.autoAspect) this.setAspect(0);
-        else if (this.aspectIdx >= ASPECT_MODES.length - 1) this.setAspect(-1);
-        else this.setAspect(this.aspectIdx + 1);
-        return;
-      }
+      if (e.code === 'Escape') { this.toggleSettings(false); }
     });
   }
 
@@ -1645,11 +2212,15 @@ class MpeiDesktopWallpaper {
   }
 
   _seedInitialCrowd() {
-    this.tramSpawnTimer = 1.4;
+    const rhythm = this.getLivingRhythm();
+    this.tramSpawnTimer = rhythm.allowTram ? 1.4 : 45;
     const coats = ['#b91c1c', '#1e3a8a', '#166534', '#7c2d12', '#334155', '#6b21a8', '#0f766e', '#9a3412'];
-    const startCount = Math.min(this.maxPeds, 20);
-    const topWaiters = Math.min(3, Math.floor(startCount * 0.18));
-    const botWaiters = Math.min(3, Math.floor(startCount * 0.18));
+    const effMaxPeds = this._getEffectiveMaxPeds();
+    const startCount = Math.min(effMaxPeds, 20);
+    const hasTransit = rhythm.allowBus || rhythm.allowTram;
+    const topWaiters = hasTransit ? Math.min(3, Math.floor(startCount * 0.18)) : 0;
+    const botWaiters = hasTransit ? Math.min(3, Math.floor(startCount * 0.18)) : 0;
+    const archEnterProb = Math.min(0.75, 0.45 * rhythm.archEnterBias);
 
     for (let i = 0; i < startCount; i++) {
       if (i < topWaiters) {
@@ -1705,7 +2276,7 @@ class MpeiDesktopWallpaper {
       const y = onPlaza ? walkY : NARROW_FRONT_WALK_Y;
 
       const willCross = i % 5 === 0;
-      const enterArch = !willCross && Math.random() < 0.45;
+      const enterArch = !willCross && Math.random() < archEnterProb;
       const exitDir = (!willCross && !enterArch) ? (Math.random() < 0.5 ? -1 : 1) : 0;
       const targetX = willCross
         ? (CROSSWALK_X1 + 3 + Math.random() * (CROSSWALK_X2 - CROSSWALK_X1 - 6))
@@ -1725,26 +2296,28 @@ class MpeiDesktopWallpaper {
   }
 
   _seedInitialTraffic() {
+    const rhythm = this.getLivingRhythm();
+    const effMaxCars = this._getEffectiveMaxCars();
     this.cars = [
-      this._makeCar(-1, 515, 0, true), // Большой электробус на верхней крайней полосе
+      this._makeCar(-1, 515, 0, rhythm.allowBus), // Большой электробус только в часы работы автобусов
       this._makeCar(-1, 150, 0),
       (this.season !== 'winter' && Math.random() < 0.30)
         ? this._makeCar(-1, 370, 1, false, this._pickMotorcycleSpec())
         : this._makeCar(-1, 370, 1),
       this._makeCar(1,  95,  0),
-      Math.random() < 0.25
+      (rhythm.courierChance >= 0.04 && Math.random() < 0.25)
         ? this._makeCar(1, 280, 1, false, this._pickCourierSpec())
         : this._makeCar(1, 280, 1),
       this._makeCar(1,  490, 0)
     ];
-    if (this.maxCarsPerDir < 3) {
-      this.cars = this.cars.filter(c => c.dir === -1).slice(0, this.maxCarsPerDir)
-        .concat(this.cars.filter(c => c.dir === 1).slice(0, this.maxCarsPerDir));
+    if (effMaxCars < 3) {
+      this.cars = this.cars.filter(c => c.dir === -1).slice(0, effMaxCars)
+        .concat(this.cars.filter(c => c.dir === 1).slice(0, effMaxCars));
     }
 
     this.sideCars = [];
     this.distantCars = [];
-    if (this.maxCarsPerDir > 0) {
+    if (effMaxCars > 0) {
       const sLeft = this._pickRandomCarSpec();
       this.sideCars.push({
         side: 'left',
@@ -1916,7 +2489,16 @@ class MpeiDesktopWallpaper {
     ];
 
     const roll = Math.random();
-    const courierChance = allowCourier ? 0.09 : 0;
+    let courierChance = 0;
+    if (allowCourier) {
+      const rhythm = this.getLivingRhythm();
+      const baseCourier = rhythm.courierChance !== undefined ? rhythm.courierChance : 0.09;
+      // В плохую погоду (дождь, снег, метель, гроза, туман) заказывают доставку заметно чаще
+      const weatherBoost = (this.isBlizzard || this.isStorm)
+        ? 1.45
+        : ((this.isRain || this.isSnow || this.isFog) ? 1.32 : 1.0);
+      courierChance = Math.min(0.24, baseCourier * weatherBoost);
+    }
     const motoChance = this.season === 'winter' ? 0 : 0.05;
     let pal, w, h = 16;
 
@@ -2145,8 +2727,16 @@ class MpeiDesktopWallpaper {
       bestX = candX;
       if (!crowded) break;
     }
-    const r = Math.random();
-    const transitTarget = r < 0.42 ? 'tram' : (r < 0.80 ? 'bus' : 'any');
+    const rhythm = this.getLivingRhythm();
+    let transitTarget = 'any';
+    if (rhythm.allowBus && rhythm.allowTram) {
+      const r = Math.random();
+      transitTarget = r < 0.42 ? 'tram' : (r < 0.80 ? 'bus' : 'any');
+    } else if (rhythm.allowBus) {
+      transitTarget = 'bus';
+    } else if (rhythm.allowTram) {
+      transitTarget = 'tram';
+    }
     const botStopY = this.padBot >= 4
       ? (363.2 + Math.random() * 1.4)
       : (359.2 + Math.random() * 0.6);
@@ -2315,8 +2905,9 @@ class MpeiDesktopWallpaper {
     const rightCorridorR = 756;
 
     // 1. Спавн машин на дальней двухсторонней улице (Энергетическая ул.) слева и справа
-    if (this.maxCarsPerDir > 0) {
-      const rateScale = 10 / Math.max(3, this.maxCarsPerDir);
+    const effMaxCarsSide = this._getEffectiveMaxCars();
+    if (effMaxCarsSide > 0) {
+      const rateScale = 10 / Math.max(2, effMaxCarsSide);
 
       this.distantSpawnLeftTimer -= dt;
       if (this.distantSpawnLeftTimer <= 0) {
@@ -2784,10 +3375,13 @@ class MpeiDesktopWallpaper {
     const upperDisembarkBlocks = tramStoppingUpper || this._hasTramPassengerOnUpperRoad();
     const lowerDisembarkBlocks = tramStoppingLower || this._hasTramPassengerOnLowerRoad();
 
+    const rhythm = this.getLivingRhythm();
+    const effMaxCars = this._getEffectiveMaxCars();
+
     this.carSpawnUpperTimer -= dt;
     if (this.carSpawnUpperTimer <= 0) {
       const upperCars = this.cars.filter(c => c.dir === -1);
-      if (upperCars.length < this.maxCarsPerDir) {
+      if (upperCars.length < effMaxCars) {
         const freeLanes = [0, 1].filter(ln => {
           const rightmost = upperCars
             .filter(c => c.lane === ln)
@@ -2795,7 +3389,7 @@ class MpeiDesktopWallpaper {
           return rightmost < W + this.padX - 28;
         });
         if (freeLanes.length > 0) {
-          const canSpawnBus = freeLanes.includes(0) && !upperCars.some(c => c.pal.isBus) && Math.random() < 0.32;
+          const canSpawnBus = rhythm.allowBus && freeLanes.includes(0) && !upperCars.some(c => c.pal.isBus) && Math.random() < 0.32;
           if (canSpawnBus) {
             this.cars.push(this._makeCar(-1, null, 0, true));
           } else {
@@ -2804,13 +3398,13 @@ class MpeiDesktopWallpaper {
           }
         }
       }
-      this.carSpawnUpperTimer = Math.max(0.45, (1.3 + Math.random() * 1.8) * (10 / Math.max(3, this.maxCarsPerDir)));
+      this.carSpawnUpperTimer = Math.max(0.45, (1.3 + Math.random() * 1.8) * (10 / Math.max(2, effMaxCars)));
     }
 
     this.carSpawnLowerTimer -= dt;
     if (this.carSpawnLowerTimer <= 0) {
       const lowerCars = this.cars.filter(c => c.dir === 1);
-      if (lowerCars.length < this.maxCarsPerDir) {
+      if (lowerCars.length < effMaxCars) {
         const freeLanes = [0, 1].filter(ln => {
           const leftmost = lowerCars
             .filter(c => c.lane === ln)
@@ -2818,7 +3412,7 @@ class MpeiDesktopWallpaper {
           return leftmost > -this.padX + 28;
         });
         if (freeLanes.length > 0) {
-          const canSpawnBus = freeLanes.includes(1) && !lowerCars.some(c => c.pal.isBus) && Math.random() < 0.32;
+          const canSpawnBus = rhythm.allowBus && freeLanes.includes(1) && !lowerCars.some(c => c.pal.isBus) && Math.random() < 0.32;
           if (canSpawnBus) {
             this.cars.push(this._makeCar(1, null, 1, true));
           } else {
@@ -2827,7 +3421,7 @@ class MpeiDesktopWallpaper {
           }
         }
       }
-      this.carSpawnLowerTimer = Math.max(0.45, (1.4 + Math.random() * 1.9) * (10 / Math.max(3, this.maxCarsPerDir)));
+      this.carSpawnLowerTimer = Math.max(0.45, (1.4 + Math.random() * 1.9) * (10 / Math.max(2, effMaxCars)));
     }
 
     const tramRightGuard = TRAM_MID_STOP_X + 68;
@@ -3124,10 +3718,17 @@ class MpeiDesktopWallpaper {
     }
 
     if (!this.tram) {
-      this.tramSpawnTimer -= dt;
-      if (this.tramSpawnTimer <= 0) {
-        this.tram = this._makeTram(this.nextTramDir);
-        this.nextTramDir *= -1;
+      const canNormalTram = rhythm.allowTram;
+      const canNightSweeper = !canNormalTram && rhythm.nightSweeperOnly && (this.season === 'winter' || this.isSnow);
+      if (canNormalTram || canNightSweeper) {
+        this.tramSpawnTimer -= dt;
+        if (this.tramSpawnTimer <= 0) {
+          this.tram = this._makeTram(this.nextTramDir, canNightSweeper ? true : null);
+          this.nextTramDir *= -1;
+          if (canNightSweeper) {
+            this.tramSpawnTimer = 65 + Math.random() * 55;
+          }
+        }
       }
     } else {
       const tr = this.tram;
@@ -3213,7 +3814,7 @@ class MpeiDesktopWallpaper {
 
       if ((tr.dir === 1 && tr.x - tr.w / 2 > W + this.padX + 40) || (tr.dir === -1 && tr.x + tr.w / 2 < -this.padX - 40)) {
         this.tram = null;
-        this.tramSpawnTimer = 2.8 + Math.random() * 2.6;
+        this.tramSpawnTimer = rhythm.allowTram ? (2.8 + Math.random() * 2.6) : (55 + Math.random() * 45);
       }
     }
   }
@@ -3344,22 +3945,36 @@ class MpeiDesktopWallpaper {
       if (cl.x > W + this.padX + 30) cl.x = -this.padX - cl.w - 20 - Math.random() * 40;
     }
 
-    // 2а. Переключение света и силуэты в окнах боковых крыльев МЭИ
+    const rhythm = this.getLivingRhythm();
+
+    // 2а. Переключение света и силуэты в окнах боковых крыльев МЭИ (плавно стремится к суточной норме)
     this.edgeLightTimer -= dt;
     if (this.edgeLightTimer <= 0) {
-      const candidates = this.wingWindows.filter(w => !w.pendingOff);
-      if (candidates.length > 0) {
-        const pick = candidates[Math.floor(Math.random() * candidates.length)];
-        const offCount = this.wingWindows.filter(w => !w.lit || w.pendingOff).length;
+      const targetWingLit = Math.round(this.wingWindows.length * rhythm.mpeiWingLitRatio);
+      const litWins = this.wingWindows.filter(w => w.lit && !w.pendingOff);
+      const offWins = this.wingWindows.filter(w => !w.lit && !w.pendingOff);
+      let pick = null;
+      let turnOn = false;
 
-        if (offCount >= Math.round(this.wingWindows.length * 0.37) && pick.lit) {
-          const anOff = this.wingWindows.find(w => !w.lit);
-          if (anOff) {
-            anOff.lit = true;
-            anOff.pendingOff = false;
-            anOff.nextGuestTimer = 15 + Math.random() * 25;
-          }
-        } else if (pick.lit) {
+      if (litWins.length > targetWingLit + 1 && litWins.length > 0) {
+        pick = litWins[Math.floor(Math.random() * litWins.length)];
+        turnOn = false;
+      } else if (litWins.length < targetWingLit - 1 && offWins.length > 0) {
+        pick = offWins[Math.floor(Math.random() * offWins.length)];
+        turnOn = true;
+      } else if (targetWingLit > 0) {
+        const candidates = this.wingWindows.filter(w => !w.pendingOff);
+        if (candidates.length > 0) {
+          pick = candidates[Math.floor(Math.random() * candidates.length)];
+          turnOn = !pick.lit;
+        }
+      } else if (litWins.length > 0) {
+        pick = litWins[Math.floor(Math.random() * litWins.length)];
+        turnOn = false;
+      }
+
+      if (pick) {
+        if (!turnOn) {
           pick.pendingOff = true;
           pick.offDelay = 0.25;
           if (pick.guest && pick.guest.state !== 'leaving') {
@@ -3371,43 +3986,82 @@ class MpeiDesktopWallpaper {
           pick.nextGuestTimer = 15 + Math.random() * 25;
         }
       }
-      this.edgeLightTimer = 4 + Math.random() * 7;
+      const gap = Math.abs(litWins.length - targetWingLit);
+      this.edgeLightTimer = gap > 6 ? (1.2 + Math.random() * 1.8) : (4 + Math.random() * 7);
+    }
+
+    // 2а-bis. Симметричный дежурный и рабочий свет во всех 5 центральных окнах портика + боковые ризалиты
+    this.porticoLightTimer -= dt;
+    if (this.porticoLightTimer <= 0 && this.porticoWindows) {
+      const wantAllOn = rhythm.mpeiPorticoLitRatio >= 0.99;
+      for (let i = 0; i < this.porticoWindows.length; i++) {
+        this.porticoWindows[i].lit = wantAllOn ? true : this.porticoWindows[i].lit;
+      }
+      if (this.sideRisalitLit) {
+        const p = rhythm.mpeiWingLitRatio;
+        let risChanged = false;
+        if (p <= 0.05) {
+          for (let i = 0; i < this.sideRisalitLit.length; i++) {
+            if (this.sideRisalitLit[i]) { this.sideRisalitLit[i] = false; risChanged = true; }
+          }
+        } else {
+          const idx = Math.floor(Math.random() * this.sideRisalitLit.length);
+          const nextVal = Math.random() < Math.min(0.9, p + 0.18);
+          if (this.sideRisalitLit[idx] !== nextVal) {
+            this.sideRisalitLit[idx] = nextVal;
+            risChanged = true;
+          }
+        }
+        if (risChanged) this._facadeLayerDirty = true;
+      }
+      this.porticoLightTimer = 10 + Math.random() * 14;
     }
 
     // 2б. Синхронное переключение по 3 окна в ряд в угловых больших аудиториях
     this.auditoriumTimer -= dt;
     if (this.auditoriumTimer <= 0) {
+      const targetAudLit = Math.round(this.auditoriumRows.length * rhythm.mpeiAudLitRatio);
       const offAud = this.auditoriumRows.filter(r => !r.lit);
       const onAud  = this.auditoriumRows.filter(r => r.lit);
-      if (offAud.length >= 4 && Math.random() < 0.7) {
-        const row = offAud[Math.floor(Math.random() * offAud.length)];
-        row.lit = true;
-      } else if (onAud.length <= 3) {
-        const row = offAud[Math.floor(Math.random() * offAud.length)];
-        if (row) row.lit = true;
-      } else {
+      if (onAud.length > targetAudLit && onAud.length > 0) {
+        onAud[Math.floor(Math.random() * onAud.length)].lit = false;
+      } else if (onAud.length < targetAudLit && offAud.length > 0) {
+        offAud[Math.floor(Math.random() * offAud.length)].lit = true;
+      } else if (targetAudLit > 0) {
         const row = this.auditoriumRows[Math.floor(Math.random() * this.auditoriumRows.length)];
         row.lit = !row.lit;
       }
       this._facadeLayerDirty = true;
-      this.auditoriumTimer = 16 + Math.random() * 20;
+      this.auditoriumTimer = Math.abs(onAud.length - targetAudLit) > 2
+        ? (4.5 + Math.random() * 4.5)
+        : (16 + Math.random() * 20);
     }
 
-    // 2в. Переключение окон в дальних белых корпусах в тупиках улиц (без силуэтов)
+    // 2в. Переключение окон в соседних жилых домах и витринах (плавно следует суточному ритму)
     this.distantWinTimer -= dt;
     if (this.distantWinTimer <= 0) {
-      const litWins = this.distantWhiteWindows.filter(w => w.lit);
-      const offWins = this.distantWhiteWindows.filter(w => !w.lit);
-      if (offWins.length >= Math.floor(this.distantWhiteWindows.length * 0.35)) {
-        offWins[Math.floor(Math.random() * offWins.length)].lit = true;
-      } else if (litWins.length >= Math.floor(this.distantWhiteWindows.length * 0.82)) {
-        litWins[Math.floor(Math.random() * litWins.length)].lit = false;
+      const isShopWin = (w) => w.kind === 'shop' || w.kind === 'house19_shop';
+      const toggleGroup = (list, targetRatio) => {
+        if (!list.length) return;
+        const target = Math.round(list.length * targetRatio);
+        const lit = list.filter(w => w.lit);
+        const off = list.filter(w => !w.lit);
+        if (lit.length > target + 2 && lit.length > 0) {
+          lit[Math.floor(Math.random() * lit.length)].lit = false;
+        } else if (lit.length < target - 2 && off.length > 0) {
+          off[Math.floor(Math.random() * off.length)].lit = true;
+        } else {
+          const w = list[Math.floor(Math.random() * list.length)];
+          w.lit = !w.lit;
+        }
+      };
+      if (Math.random() < 0.25) {
+        toggleGroup(this.distantWhiteWindows.filter(isShopWin), rhythm.shopLitRatio);
       } else {
-        const w = this.distantWhiteWindows[Math.floor(Math.random() * this.distantWhiteWindows.length)];
-        w.lit = !w.lit;
+        toggleGroup(this.distantWhiteWindows.filter(w => !isShopWin(w)), rhythm.resLitRatio);
       }
       this._facadeLayerDirty = true;
-      this.distantWinTimer = 4.5 + Math.random() * 6.5;
+      this.distantWinTimer = 3.2 + Math.random() * 4.8;
     }
 
     let activeGuests = 0;
@@ -3458,9 +4112,9 @@ class MpeiDesktopWallpaper {
             win.lit = false;
             win.pendingOff = false;
           }
-        } else if (win.lit) {
+        } else if (win.lit && rhythm.wingSilMax > 0) {
           win.nextGuestTimer -= dt;
-          if (win.nextGuestTimer <= 0 && activeGuests < 5) {
+          if (win.nextGuestTimer <= 0 && activeGuests < rhythm.wingSilMax) {
             win.guest = {
               x: doorX,
               state: 'entering',
@@ -3476,18 +4130,20 @@ class MpeiDesktopWallpaper {
       }
     }
 
-    // 3. Силуэты, проходящие сквозь центральный портик
-    this.nextSilhouetteTimer -= dt;
-    if (this.nextSilhouetteTimer <= 0 && this.silhouettes.length < 3) {
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      this.silhouettes.push({
-        x: dir === 1 ? 231 : 409,
-        dir,
-        floor: Math.floor(Math.random() * 3),
-        speed: 14 + Math.random() * 7,
-        phase: Math.random() * 6
-      });
-      this.nextSilhouetteTimer = 3.5 + Math.random() * 4.5;
+    // 3. Силуэты, проходящие сквозь центральный портик (ночью не появляются)
+    if (rhythm.porticoSilMax > 0) {
+      this.nextSilhouetteTimer -= dt;
+      if (this.nextSilhouetteTimer <= 0 && this.silhouettes.length < rhythm.porticoSilMax) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.silhouettes.push({
+          x: dir === 1 ? 231 : 409,
+          dir,
+          floor: Math.floor(Math.random() * 3),
+          speed: 14 + Math.random() * 7,
+          phase: Math.random() * 6
+        });
+        this.nextSilhouetteTimer = (3.5 + Math.random() * 4.5) * rhythm.porticoSilInterval;
+      }
     }
     for (let i = this.silhouettes.length - 1; i >= 0; i--) {
       const s = this.silhouettes[i];
@@ -3501,40 +4157,47 @@ class MpeiDesktopWallpaper {
     // 4. Транспорт и светофор
     this._updateTrafficAndLight(dt);
 
-    // 5. Пешеходы, перекуры, роверы и вело/самокаты на площади
+    // 5. Пешеходы, перекуры, роверы и вело/самокаты на площади (с плавным суточным ритмом)
     {
+      const effMaxPeds = this._getEffectiveMaxPeds();
       this.nextPedTimer -= dt;
       const pedCount = this.people.filter(p => p.kind === 'ped').length;
-      if (this.nextPedTimer <= 0 && pedCount < this.maxPeds) {
+      if (this.nextPedTimer <= 0 && pedCount < effMaxPeds) {
         this._spawnPasserby();
-        const densityBoost = 26 / Math.max(6, this.maxPeds);
-        this.nextPedTimer = (pedCount < this.maxPeds * 0.6 ? 0.38 : 0.85) * densityBoost;
+        const densityBoost = 30 / Math.max(6, effMaxPeds);
+        this.nextPedTimer = Math.max(0.10, (pedCount < effMaxPeds * 0.65 ? 0.32 : 0.72) * densityBoost);
       }
 
+      const effSmokers = this._getEffectiveSmokerCount();
       this.nextSmokeEventTimer -= dt;
       const smokersCount = this.people.filter(p => p.kind === 'smoker').length;
-      if (this.nextSmokeEventTimer <= 0 && smokersCount === 0 && this.smokerCount > 0) {
-        this._spawnSmokingCrowd();
-        this.nextSmokeEventTimer = 22 + Math.random() * 18;
+      if (this.nextSmokeEventTimer <= 0 && smokersCount < effSmokers && effSmokers > 0) {
+        const missing = effSmokers - smokersCount;
+        const spawned = this._spawnOneSmokingGroup(missing);
+        const fillRatio = (smokersCount + spawned) / Math.max(1, effSmokers);
+        this.nextSmokeEventTimer = fillRatio < 0.55
+          ? (1.1 + Math.random() * 1.9)
+          : (2.6 + Math.random() * 3.4);
       }
 
-      if (this.season !== 'winter' && this.maxRiders > 0) {
-        this.nextRiderTimer = (this.nextRiderTimer ?? 1.2) - dt;
+      const effMaxRiders = this._getEffectiveMaxRiders();
+      if (effMaxRiders > 0) {
+        this.nextRiderTimer = (this.nextRiderTimer ?? 1.0) - dt;
         const riderCount = this.people.filter(p => p.isRider).length;
-        if (this.nextRiderTimer <= 0 && riderCount < this.maxRiders) {
+        if (this.nextRiderTimer <= 0 && riderCount < effMaxRiders) {
           this._spawnSidewalkRider();
-          const riderDensity = 4 / Math.max(1, this.maxRiders);
-          this.nextRiderTimer = Math.max(0.55, (2.4 + Math.random() * 3.2) * riderDensity);
+          const riderDensity = 6 / Math.max(1, effMaxRiders);
+          this.nextRiderTimer = Math.max(0.28, (2.2 + Math.random() * 2.8) * riderDensity);
         }
       }
 
-      // Редкий круглогодичный спаун роботов-доставщиков Яндекса (не более 1 в кадре и с большим интервалом)
-      if (this.maxPeds > 0) {
+      // Роботы-доставщики Яндекса (ночью 0, в обед и ужин до 2 одновременно)
+      if (this.maxPeds > 0 && rhythm.maxRovers > 0) {
         this.nextRoverTimer = (this.nextRoverTimer ?? (24 + Math.random() * 32)) - dt;
         const roverCount = this.people.filter(p => p.isRover).length;
-        if (this.nextRoverTimer <= 0 && roverCount < 1) {
+        if (this.nextRoverTimer <= 0 && roverCount < rhythm.maxRovers) {
           this._spawnYandexRover();
-          this.nextRoverTimer = 42 + Math.random() * 52;
+          this.nextRoverTimer = (42 + Math.random() * 52) * rhythm.roverIntervalScale;
         }
       }
     }
@@ -3653,6 +4316,66 @@ class MpeiDesktopWallpaper {
         const botWaitThreshold = this.padBot >= 4 ? 364.0 : 360.0;
         const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold;
         if (!isWaiting) p.phase += dt * 8.5;
+
+        // Периодическое курение обычных прохожих (на ходу по тротуарам и в ожидании транспорта на остановке;
+        // тушат сигарету сразу при приезде своего транспорта или перед входом в арки МЭИ)
+        if (!p.isRover) {
+          if (p.casualSmokerRoll === undefined) {
+            p.casualSmokerRoll = Math.random();
+            p.casualSmoking = false;
+            p.casualSmokeDone = false;
+            p.casualSmokeLeft = 10 + Math.random() * 14;
+            p.puffTimer = 0.8 + Math.random() * 1.4;
+            p.puffGlow = 0;
+          }
+          const isBoarding = p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot';
+          const isTransitExit = p.mode === 'tramExitUp' || p.mode === 'tramExitDown' || p.mode === 'busExit';
+          const isInDoorOrCross = p.mode === 'enterArch' || p.mode === 'exitArch' || p.y < 269 || p.mode === 'crossTop' || p.mode === 'crossBot';
+          const isWaitingStop = p.mode === 'waitTransit' || p.mode === 'waitTransitBot';
+          const canSmokeHere = this.smokerCount > 0 && !isBoarding && !isTransitExit && !isInDoorOrCross && !(this.isRain && p.hasUmbrella);
+
+          if (!canSmokeHere) {
+            if (p.casualSmoking) {
+              p.casualSmoking = false;
+              p.puffGlow = 0;
+              if (isBoarding || p.mode === 'enterArch') {
+                p.casualSmokeDone = true;
+                this.puffs.push(new DustPuff(
+                  p.x + p.dir * 3, p.y + (p.cigOffsetY || -8),
+                  2.2 + Math.random() * 2.5, -7 - Math.random() * 4,
+                  2, 0.75 + Math.random() * 0.3, '#b8c2cc'
+                ));
+              }
+            }
+          } else {
+            if (!p.casualSmoking && !p.casualSmokeDone) {
+              const onScreen = p.x > -this.padX + 12 && p.x < W + this.padX - 12 && p.y >= 269;
+              const chance = isWaitingStop ? 0.22 : 0.14;
+              if (onScreen && p.casualSmokerRoll < chance) {
+                p.casualSmoking = true;
+              }
+            }
+            if (p.casualSmoking) {
+              p.casualSmokeLeft -= dt;
+              p.puffTimer -= dt;
+              if (p.puffTimer <= 0) {
+                p.puffTimer = 0.95 + Math.random() * 1.25;
+                p.puffGlow = 0.26;
+                this.puffs.push(new DustPuff(
+                  p.x + p.dir * 3, p.y + (p.cigOffsetY || -8),
+                  2.8 + Math.random() * 3.0, -8.5 - Math.random() * 4.5,
+                  2, 0.9 + Math.random() * 0.4, '#b8c2cc'
+                ));
+              }
+              if (p.puffGlow > 0) p.puffGlow = Math.max(0, p.puffGlow - dt);
+              if (p.casualSmokeLeft <= 0) {
+                p.casualSmoking = false;
+                p.casualSmokeDone = true;
+                p.puffGlow = 0;
+              }
+            }
+          }
+        }
 
         if (p.mode === 'exitArch') {
           p.y += 22 * dt;
@@ -4203,6 +4926,19 @@ class MpeiDesktopWallpaper {
   }
 
   _spawnPasserby() {
+    const rhythm = this.getLivingRhythm();
+    const effMaxPeds = this._getEffectiveMaxPeds();
+    const hasTransit = rhythm.allowBus || rhythm.allowTram;
+    const spBoost = rhythm.pedSpeedBoost || 1.0;
+    const pickArchX = () => {
+      // В воскресенье сотрудники преимущественно заходят/выходят через центральные арки
+      if (rhythm.isSunday) {
+        const centralArches = [ARCH_XS[1], ARCH_XS[2], ARCH_XS[3]];
+        return centralArches[Math.floor(Math.random() * centralArches.length)];
+      }
+      return ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)];
+    };
+
     const coats = ['#b91c1c', '#1e3a8a', '#166534', '#7c2d12', '#334155', '#6b21a8', '#0f766e', '#9a3412'];
     const walkY = SIDEWALK_MIN_Y + Math.floor(Math.random() * (SIDEWALK_MAX_Y - SIDEWALK_MIN_Y));
     const coat = coats[Math.floor(Math.random() * coats.length)];
@@ -4210,10 +4946,13 @@ class MpeiDesktopWallpaper {
 
     const topWaiters = this.people.filter(p => p.mode === 'toTransitStop' || p.mode === 'waitTransit').length;
     const botWaiters = this.people.filter(p => p.mode === 'toTransitStopBot' || p.mode === 'waitTransitBot' || p.mode === 'approachStopBot').length;
-    const desiredPerSide = Math.min(5, Math.ceil(this.maxPeds * 0.16));
-    const wantTopStop = topWaiters < desiredPerSide && Math.random() < 0.45;
-    const wantBotStop = botWaiters < desiredPerSide && Math.random() < 0.55;
+    const desiredPerSide = hasTransit ? Math.min(5, Math.ceil(effMaxPeds * 0.16)) : 0;
+    const wantTopStop = hasTransit && topWaiters < desiredPerSide && Math.random() < 0.45;
+    const wantBotStop = hasTransit && botWaiters < desiredPerSide && Math.random() < 0.55;
     const roll = Math.random();
+    const archExitUpperRoll = Math.min(0.88, 0.46 + 0.32 * rhythm.archExitBias);
+    const archEnterProbBot = Math.min(0.82, 0.55 * rhythm.archEnterBias);
+    const archEnterProbWalk = Math.min(0.82, 0.45 * rhythm.archEnterBias);
 
     const botOffY = this._getBottomOffscreenY();
 
@@ -4268,11 +5007,11 @@ class MpeiDesktopWallpaper {
 
       const goTransitStop = turnToCrossUp && wantTopStop && Math.random() < 0.45;
       const topSpot = goTransitStop ? this._pickStopWaitSpot('top') : null;
-      const enterArch = turnToCrossUp && !goTransitStop && Math.random() < 0.55;
+      const enterArch = turnToCrossUp && !goTransitStop && Math.random() < archEnterProbBot;
       const upExitDir = (turnToCrossUp && !goTransitStop && !enterArch) ? (Math.random() < 0.5 ? -1 : 1) : walkDir;
       const upTargetX = goTransitStop
         ? topSpot.stopX
-        : (enterArch ? ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)] : (upExitDir < 0 ? -this.padX - 24 : W + this.padX + 24));
+        : (enterArch ? pickArchX() : (upExitDir < 0 ? -this.padX - 24 : W + this.padX + 24));
 
       this.people.push({
         kind: 'ped',
@@ -4348,14 +5087,14 @@ class MpeiDesktopWallpaper {
         coat, hat,
         phase: Math.random() * 6
       });
-    } else if (roll < 0.78) {
-      const ax = ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)];
+    } else if (roll < archExitUpperRoll) {
+      const ax = pickArchX();
       const goTransitStop = wantTopStop;
       const topSpot = goTransitStop ? this._pickStopWaitSpot('top') : null;
       const goCrosswalk = !goTransitStop && Math.random() < 0.38;
       const goBotStop = goCrosswalk && wantBotStop && Math.random() < 0.55;
       const botSpot = goBotStop ? this._pickStopWaitSpot('bot') : null;
-      const goArch = !goTransitStop && !goCrosswalk && Math.random() < 0.26;
+      const goArch = !goTransitStop && !goCrosswalk && Math.random() < (0.26 * Math.min(1, rhythm.archEnterBias));
       const exitDir = (!goTransitStop && !goCrosswalk && !goArch) ? (Math.random() < 0.5 ? -1 : 1) : 0;
       const targetX = goTransitStop
         ? topSpot.stopX
@@ -4378,7 +5117,7 @@ class MpeiDesktopWallpaper {
         enterArch: goArch,
         exitDir,
         dir: targetX >= ax ? 1 : -1,
-        speed: 18 + Math.random() * 12,
+        speed: (18 + Math.random() * 12) * spBoost,
         coat, hat,
         phase: Math.random() * 6
       });
@@ -4389,13 +5128,13 @@ class MpeiDesktopWallpaper {
       const goCrosswalk = !goTransitStop && Math.random() < 0.32;
       const goBotStop = goCrosswalk && wantBotStop && Math.random() < 0.5;
       const botSpot = goBotStop ? this._pickStopWaitSpot('bot') : null;
-      const enterArch = !goTransitStop && !goCrosswalk && Math.random() < 0.45;
+      const enterArch = !goTransitStop && !goCrosswalk && Math.random() < archEnterProbWalk;
       const exitDir = (!goTransitStop && !goCrosswalk && !enterArch) ? (fromLeft ? 1 : -1) : 0;
       const targetX = goTransitStop
         ? topSpot.stopX
         : (goCrosswalk
           ? (CROSSWALK_X1 + 3 + Math.random() * (CROSSWALK_X2 - CROSSWALK_X1 - 6))
-          : (enterArch ? ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)] : (exitDir < 0 ? -this.padX - 24 : W + this.padX + 24)));
+          : (enterArch ? pickArchX() : (exitDir < 0 ? -this.padX - 24 : W + this.padX + 24)));
       const turnSideStreet = (!goTransitStop && !goCrosswalk && !enterArch && Math.random() < 0.42)
         ? (exitDir < 0 ? 'left' : 'right')
         : null;
@@ -4417,7 +5156,7 @@ class MpeiDesktopWallpaper {
         turnSideStreet,
         turnSideEdge,
         dir: fromLeft ? 1 : -1,
-        speed: 18 + Math.random() * 13,
+        speed: (18 + Math.random() * 13) * spBoost,
         coat, hat,
         phase: Math.random() * 6
       });
@@ -4517,25 +5256,28 @@ class MpeiDesktopWallpaper {
     });
   }
 
-  _spawnSmokingCrowd(customCount = null) {
-    const count = customCount !== null ? customCount : this.smokerCount;
-    if (count <= 0) return;
+  _spawnOneSmokingGroup(maxToAdd = 1) {
+    if (maxToAdd <= 0) return 0;
     const coats = ['#334155', '#1e3a8a', '#7f1d1d', '#3f6212', '#4c1d95', '#78350f', '#0f766e', '#9a3412'];
 
     const largePools = [
-      { cx: 236, cy: 279, rx: 9, ry: 3.5 },
-      { cx: 278, cy: 280, rx: 9, ry: 3.5 },
-      { cx: 320, cy: 279, rx: 10, ry: 3.5 },
-      { cx: 362, cy: 280, rx: 9, ry: 3.5 },
-      { cx: 416, cy: 279, rx: 9, ry: 3.5 }
+      { cx: 236, cy: 279, rx: 10, ry: 3.8 },
+      { cx: 278, cy: 280, rx: 10, ry: 3.8 },
+      { cx: 320, cy: 279, rx: 11, ry: 3.8 },
+      { cx: 362, cy: 280, rx: 10, ry: 3.8 },
+      { cx: 410, cy: 279, rx: 10, ry: 3.8 },
+      { cx: 210, cy: 281, rx: 8,  ry: 3.2 },
+      { cx: 434, cy: 281, rx: 8,  ry: 3.2 }
     ];
     const smallPools = [
-      { cx: 192, cy: 283, rx: 4, ry: 2.5 }, // у левых лавочек
-      { cx: 448, cy: 283, rx: 4, ry: 2.5 }, // у правых лавочек
-      { cx: 194, cy: 276, rx: 3.5, ry: 2 }, // верхняя левая лавочка
-      { cx: 446, cy: 276, rx: 3.5, ry: 2 }, // верхняя правая лавочка
-      { cx: 256, cy: 276, rx: 4.5, ry: 2 },
-      { cx: 388, cy: 277, rx: 4.5, ry: 2 }
+      { cx: 192, cy: 283, rx: 4.5, ry: 2.5 }, // у левых лавочек
+      { cx: 448, cy: 283, rx: 4.5, ry: 2.5 }, // у правых лавочек
+      { cx: 194, cy: 276, rx: 4,   ry: 2.2 }, // верхняя левая лавочка
+      { cx: 446, cy: 276, rx: 4,   ry: 2.2 }, // верхняя правая лавочка
+      { cx: 256, cy: 275, rx: 5,   ry: 2.2 },
+      { cx: 388, cy: 276, rx: 5,   ry: 2.2 },
+      { cx: 298, cy: 274, rx: 4.5, ry: 2.0 },
+      { cx: 342, cy: 274, rx: 4.5, ry: 2.0 }
     ];
     const soloPools = [
       { x: 187, y: 287, dir: 1 },
@@ -4543,42 +5285,36 @@ class MpeiDesktopWallpaper {
       { x: 214, y: 273, dir: 1 },
       { x: 432, y: 273, dir: -1 },
       { x: 308, y: 273, dir: -1 },
-      { x: 348, y: 273, dir: 1 }
+      { x: 348, y: 273, dir: 1 },
+      { x: 179, y: 289, dir: 1 },
+      { x: 461, y: 289, dir: -1 }
     ];
 
-    const shuffle = (arr) => {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
-      }
-      return a;
+    const activeSmokers = this.people.filter(p => p.kind === 'smoker' && p.mode !== 'returning');
+    const isSpotBusy = (x, y, rad) => activeSmokers.some(s => Math.hypot((s.spotX || s.x) - x, ((s.spotY || s.y) - y) * 2.2) < rad);
+    const pickFree = (list, getXY, rad) => {
+      const free = list.filter((item) => {
+        const [x, y] = getXY(item);
+        return !isSpotBusy(x, y, rad);
+      });
+      const pool = free.length > 0 ? free : list;
+      return pool[Math.floor(Math.random() * pool.length)];
     };
 
-    const freeLarge = shuffle(largePools);
-    const freeSmall = shuffle(smallPools);
-    const freeSolo  = shuffle(soloPools);
-
     const placements = [];
-    let rem = count;
+    const roll = Math.random();
 
-    // 1. Отдельно стоящие курильщики (1–5 одиночек)
-    const soloTarget = rem === 1 ? 1 : Math.min(freeSolo.length, Math.max(1, Math.round(rem * 0.18)));
-    for (let s = 0; s < soloTarget && rem > 0 && freeSolo.length > 0; s++) {
-      const sp = freeSolo.pop();
+    if (maxToAdd === 1 || roll < 0.22) {
+      const sp = pickFree(soloPools, (s) => [s.x, s.y], 10);
       placements.push({ spotX: sp.x, spotY: sp.y, centerX: sp.x + sp.dir * 4, faceDir: sp.dir });
-      rem--;
-    }
-
-    // 2. Смесь больших компаний (5–9 чел.) и малых групп (2–3 чел., в т.ч. у лавочек)
-    while (rem > 0) {
-      const makeLarge = rem >= 5 && freeLarge.length > 0 && (freeSmall.length === 0 || Math.random() < 0.52);
+    } else {
+      const makeLarge = maxToAdd >= 4 && roll > 0.62;
       const gSize = makeLarge
-        ? Math.min(rem, 5 + Math.floor(Math.random() * 5))
-        : Math.min(rem, 2 + Math.floor(Math.random() * 2));
-
-      const hub = (makeLarge ? freeLarge.pop() : (freeSmall.pop() || freeLarge.pop())) ||
-        { cx: 245 + Math.random() * 150, cy: 279, rx: 6, ry: 3 };
+        ? Math.min(maxToAdd, 4 + Math.floor(Math.random() * 4))
+        : Math.min(maxToAdd, 2 + Math.floor(Math.random() * 2));
+      const hub = makeLarge
+        ? pickFree(largePools, (h) => [h.cx, h.cy], 18)
+        : pickFree(smallPools, (h) => [h.cx, h.cy], 13);
 
       for (let k = 0; k < gSize; k++) {
         const ang = (k / Math.max(1, gSize)) * Math.PI * 2 + Math.random() * 0.45;
@@ -4603,9 +5339,9 @@ class MpeiDesktopWallpaper {
           faceDir: hub.cx >= sx ? 1 : -1
         });
       }
-      rem -= gSize;
     }
 
+    const groupSmokeTime = 12.0 + Math.random() * 14.0;
     for (let i = 0; i < placements.length; i++) {
       const pl = placements[i];
       let bestArch = ARCH_XS[0];
@@ -4622,15 +5358,25 @@ class MpeiDesktopWallpaper {
         spotY: pl.spotY,
         groupCenterX: pl.centerX,
         faceDir: pl.faceDir,
-        smokeTime: 9.0 + Math.random() * 3.0,
+        smokeTime: Math.max(8, groupSmokeTime + (Math.random() - 0.5) * 2.4),
         puffTimer: 0.25 + Math.random() * 0.9,
         puffGlow: 0,
-        coat: coats[i % coats.length],
+        coat: coats[Math.floor(Math.random() * coats.length)],
         hat: Math.random() < 0.7 ? '#1f2937' : '#b45309',
         dir: pl.faceDir,
         speedOffset: (Math.random() - 0.5) * 12,
         phase: Math.random() * 6
       });
+    }
+    return placements.length;
+  }
+
+  _spawnSmokingCrowd(customCount = null) {
+    let rem = customCount !== null ? customCount : this.smokerCount;
+    while (rem > 0) {
+      const added = this._spawnOneSmokingGroup(rem);
+      if (added <= 0) break;
+      rem -= added;
     }
   }
 }

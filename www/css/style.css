@@ -121,7 +121,7 @@ html, body {
 .paper-sheet {
   position: relative;
   width: 100%;
-  max-width: 365px;
+  max-width: 380px;
   max-height: 94vh;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -182,6 +182,62 @@ html, body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #16181c;
+}
+
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  margin: 6px 0 8px;
+  border-bottom: 2px solid #2b2720;
+}
+
+.settings-tab-btn {
+  border: 1px solid #2b2720;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  background: #e3d6b4;
+  color: #464035;
+  font-family: inherit;
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 5px 2px 4px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.settings-tab-btn:hover {
+  background: #ece0c2;
+  color: #1c1e22;
+}
+
+.settings-tab-btn.is-active {
+  background: #8f1414;
+  color: #fef3c7;
+  border-color: #5c0c0c;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.2);
+}
+
+.settings-tab-panel {
+  display: none;
+  min-height: 176px;
+}
+
+.settings-tab-panel.is-active {
+  display: block;
+}
+
+.weather-btns-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  gap: 4px;
+}
+
+.weather-btns-grid .env-chip {
+  text-align: center;
+  padding: 2px 3px;
 }
 
 .track-bar {

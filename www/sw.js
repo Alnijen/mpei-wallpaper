@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mpei-app-cache-v35';
+const CACHE_NAME = 'mpei-app-cache-v48';
 const ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,12 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const req = e.request;
+  // Не перехватываем запросы к внешним доменам (например, api.open-meteo.com)
+  try {
+    if (new URL(req.url).origin !== self.location.origin) return;
+  } catch (_) {
+    return;
+  }
   // Network-First с фолбэком в кэш: онлайн всегда подтягиваются свежие обновления, офлайн работает кэш
   e.respondWith(
     fetch(req, { cache: 'no-cache' })

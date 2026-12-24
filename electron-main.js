@@ -18,12 +18,22 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
 
   win.setMenuBarVisibility(false);
-  win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  const indexPath = path.join(__dirname, 'www', 'index.html');
+  win.loadFile(indexPath);
+
+  // Запрещаем открытие всплывающих окон и переходы на внешние URL
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://') || !url.endsWith('/www/index.html')) {
+      event.preventDefault();
+    }
+  });
 
   // Клавиша F11 переключает полноэкранный режим окна на ПК
   win.webContents.on('before-input-event', (event, input) => {

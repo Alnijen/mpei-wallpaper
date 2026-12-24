@@ -28,7 +28,14 @@ function _loadWeSnapshot() {
     const raw = localStorage.getItem(WE_SNAPSHOT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const clean = Object.create(null);
+        for (const k of Object.keys(parsed)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          clean[k] = parsed[k];
+        }
+        return clean;
+      }
     }
   } catch (e) {}
   return null;
@@ -61,7 +68,7 @@ function applyWallpaperUserProperties(scene, properties) {
 
   const prevSnap = _loadWeSnapshot();
   const hasLocal = _hasSavedLocalPrefs();
-  const nextSnap = Object.assign({}, prevSnap || {});
+  const nextSnap = Object.assign(Object.create(null), prevSnap || {});
 
   // Всегда держим локальный кеш координат и ручных полей синхронизированным с панелью WE
   if (properties.we_lat && properties.we_lat.value !== undefined) {
@@ -93,11 +100,12 @@ function applyWallpaperUserProperties(scene, properties) {
   // в правой панели WE с прошлого запуска (чтобы не сбрасывать настройки, сделанные через меню часов).
   // Если пользователь уже имеет сохранённые настройки в localStorage, но снимка WE ещё не было —
   // просто фиксируем базовый снимок без сброса текущих настроек.
-  const effectiveProps = {};
+  const effectiveProps = Object.create(null);
   const preserveExistingOnFirstSnap = isStartupBatch && !prevSnap && hasLocal;
 
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     const prop = properties[k];
     if (!prop || prop.value === undefined) continue;
     const valStr = String(prop.value);
@@ -170,22 +178,25 @@ function applyWallpaperUserProperties(scene, properties) {
   }
 
   if (effectiveProps.we_peds && effectiveProps.we_peds.value !== undefined) {
-    scene.setMaxPeds(Number(effectiveProps.we_peds.value));
+    scene.setPedDensityPct(Number(effectiveProps.we_peds.value));
   }
   if (effectiveProps.we_smokers && effectiveProps.we_smokers.value !== undefined) {
-    scene.setSmokerCount(Number(effectiveProps.we_smokers.value));
+    scene.setSmokerDensityPct(Number(effectiveProps.we_smokers.value));
   }
   if (effectiveProps.we_cars && effectiveProps.we_cars.value !== undefined) {
-    scene.setMaxCarsPerDir(Number(effectiveProps.we_cars.value));
+    scene.setCarDensityPct(Number(effectiveProps.we_cars.value));
   }
   if (effectiveProps.we_riders && effectiveProps.we_riders.value !== undefined) {
-    scene.setMaxRiders(Number(effectiveProps.we_riders.value));
+    scene.setRiderDensityPct(Number(effectiveProps.we_riders.value));
   }
   if (effectiveProps.we_crt && effectiveProps.we_crt.value !== undefined) {
     scene.setCrt(Boolean(effectiveProps.we_crt.value));
   }
   if (effectiveProps.we_show_temp && effectiveProps.we_show_temp.value !== undefined) {
     scene.setShowClockTemp(Boolean(effectiveProps.we_show_temp.value));
+  }
+  if (effectiveProps.we_dynamic_rhythm && effectiveProps.we_dynamic_rhythm.value !== undefined) {
+    scene.setDynamicRhythm(Boolean(effectiveProps.we_dynamic_rhythm.value));
   }
   if (effectiveProps.we_volume && effectiveProps.we_volume.value !== undefined) {
     scene.setMusicVolumePct(Number(effectiveProps.we_volume.value));

@@ -117,6 +117,12 @@
         "condition": "we_sync_mode.value != 'manual'",
         "order": 9
       },
+      "we_dynamic_rhythm": {
+        "text": "Живой ритм дня / Living Day Rhythm",
+        "type": "bool",
+        "value": true,
+        "order": 22
+      },
       "we_season": {
         "order": 10,
         "text": "Время года / Season",
@@ -206,38 +212,38 @@
       },
       "we_peds": {
         "order": 13,
-        "text": "Прохожие / Pedestrians",
+        "text": "Прохожие (%) / Pedestrians (%)",
         "type": "slider",
         "min": 0,
-        "max": 60,
-        "value": 26,
+        "max": 100,
+        "value": 50,
         "editable": true
       },
       "we_smokers": {
         "order": 14,
-        "text": "Курящие / Smokers",
+        "text": "Курящие (%) / Smokers (%)",
         "type": "slider",
         "min": 0,
-        "max": 30,
-        "value": 13,
+        "max": 100,
+        "value": 50,
         "editable": true
       },
       "we_cars": {
         "order": 15,
-        "text": "Авто (поток) / Car Traffic",
+        "text": "Авто (поток, %) / Car Traffic (%)",
         "type": "slider",
         "min": 0,
-        "max": 20,
-        "value": 10,
+        "max": 100,
+        "value": 50,
         "editable": true
       },
       "we_riders": {
         "order": 16,
-        "text": "Вело и самокаты / Bikes & Scooters",
+        "text": "Вело и самокаты (%) / Bikes & Scooters (%)",
         "type": "slider",
         "min": 0,
-        "max": 15,
-        "value": 4,
+        "max": 100,
+        "value": 30,
         "editable": true
       },
       "we_crt": {

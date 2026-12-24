@@ -3462,8 +3462,10 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
       this._pushPlazaTagged(362, 19, 'crosswalk', BOT_SIDE_ROAD_CX + BOT_ROAD_HALF_W + 2, 362);
     }
 
-    // Девушка в розовом стоит у левого окна до первой встречи с ребятами с тележкой
-    if (!this.pinkGirl.joinedCart) {
+    // Девушка в розовом стоит у левого окна только в рабочее время МЭИ (08:00–22:00) до встречи с ребятами с тележкой
+    const rhythmNow = this.getLivingRhythm ? this.getLivingRhythm() : null;
+    const allowPinkNow = !rhythmNow || rhythmNow.allowPinkGirl;
+    if (!this.pinkGirl.joinedCart && allowPinkNow) {
       this._pushPlazaTagged(this.pinkGirl.y, 9);
     } else if (!this.cartGroup) {
       this.pinkGirl.visible = false;
