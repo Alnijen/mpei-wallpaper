@@ -3,6 +3,8 @@
 /* =====================================================================
    ЗАПУСК СЦЕНЫ МЭИ И ИНТЕГРАЦИЯ С WALLPAPER ENGINE / ELECTRON / CAPACITOR / PWA
    ===================================================================== */
+const WE_SNAPSHOT_KEY = 'mpei_we_last_props_v1';
+
 const weBridge = {
   scene: null,
   paused: false,
@@ -14,74 +16,136 @@ const weBridge = {
   customLat: '55.755',
   customLon: '37.708',
   pendingUserProps: null,
+  initialSyncDone: false,
   rafId: null,
   lastTime: 0,
   lastFrameTime: 0,
   startLoop: null
 };
 
+function _loadWeSnapshot() {
+  try {
+    const raw = localStorage.getItem(WE_SNAPSHOT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function _saveWeSnapshot(snap) {
+  try {
+    localStorage.setItem(WE_SNAPSHOT_KEY, JSON.stringify(snap));
+  } catch (e) {}
+}
+
+function _hasSavedLocalPrefs() {
+  try {
+    return Boolean(localStorage.getItem(SETTINGS_KEY));
+  } catch (e) {
+    return false;
+  }
+}
+
 function applyWallpaperUserProperties(scene, properties) {
   if (!scene || !properties) return;
 
-  if (properties.we_aspect && properties.we_aspect.value !== undefined) {
-    const v = parseInt(properties.we_aspect.value, 10);
-    if (Number.isFinite(v)) scene.setAspect(v);
-  }
-  if (properties.we_zoom && properties.we_zoom.value !== undefined) {
-    const v = Number(properties.we_zoom.value);
-    if (Number.isFinite(v)) scene.setCameraZoom(v);
-  }
-  if (properties.we_bottom_offset && properties.we_bottom_offset.value !== undefined) {
-    const v = Number(properties.we_bottom_offset.value);
-    if (Number.isFinite(v)) scene.setBottomOffsetPct(v);
-  }
-  if (properties.we_dim && properties.we_dim.value !== undefined) {
-    const v = Number(properties.we_dim.value);
-    if (Number.isFinite(v)) scene.setBgDimPct(v);
-  }
+  const keys = Object.keys(properties);
+  if (keys.length === 0) return;
 
-  let coordsTouched = false;
+  // Отличаем стартовый дамп всех свойств Wallpaper Engine (при перезагрузке / обновлении экрана)
+  // от живого редактирования конкретного свойства в правой панели WE.
+  const isStartupBatch = !weBridge.initialSyncDone || keys.length >= 6;
+  weBridge.initialSyncDone = true;
+
+  const prevSnap = _loadWeSnapshot();
+  const hasLocal = _hasSavedLocalPrefs();
+  const nextSnap = Object.assign({}, prevSnap || {});
+
+  // Всегда держим локальный кеш координат и ручных полей синхронизированным с панелью WE
   if (properties.we_lat && properties.we_lat.value !== undefined) {
     weBridge.customLat = String(properties.we_lat.value);
-    coordsTouched = true;
   }
   if (properties.we_lon && properties.we_lon.value !== undefined) {
     weBridge.customLon = String(properties.we_lon.value);
-    coordsTouched = true;
   }
-  if (coordsTouched) {
-    scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
-  }
-
-  let envTouched = false;
   if (properties.we_sync_mode && properties.we_sync_mode.value !== undefined) {
     weBridge.syncMode = String(properties.we_sync_mode.value);
-    envTouched = true;
   } else if (properties.we_realistic && properties.we_realistic.value !== undefined) {
     weBridge.syncMode = Boolean(properties.we_realistic.value) ? 'mpei' : 'manual';
-    envTouched = true;
   }
   if (properties.we_season && properties.we_season.value !== undefined) {
     const v = parseInt(properties.we_season.value, 10);
-    if (Number.isFinite(v)) {
-      weBridge.manualSeason = v;
-      envTouched = true;
-    }
+    if (Number.isFinite(v)) weBridge.manualSeason = v;
   }
   if (properties.we_time_mode && properties.we_time_mode.value !== undefined) {
     weBridge.manualTimeMode = String(properties.we_time_mode.value);
-    envTouched = true;
   }
   if (properties.we_weather && properties.we_weather.value !== undefined) {
     weBridge.manualWeather = String(properties.we_weather.value);
-    envTouched = true;
   } else if (properties.we_precip && properties.we_precip.value !== undefined) {
     const on = Boolean(properties.we_precip.value);
     weBridge.manualWeather = on ? (weBridge.manualSeason === 2 ? 'snow' : 'rain') : 'clear';
-    envTouched = true;
   }
 
-  if (envTouched) {
+  // Фильтруем: при стартовом дампе применяем только те свойства, которые реально изменились
+  // в правой панели WE с прошлого запуска (чтобы не сбрасывать настройки, сделанные через меню часов).
+  // Если пользователь уже имеет сохранённые настройки в localStorage, но снимка WE ещё не было —
+  // просто фиксируем базовый снимок без сброса текущих настроек.
+  const effectiveProps = {};
+  const preserveExistingOnFirstSnap = isStartupBatch && !prevSnap && hasLocal;
+
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const prop = properties[k];
+    if (!prop || prop.value === undefined) continue;
+    const valStr = String(prop.value);
+    const hadPrev = prevSnap && Object.prototype.hasOwnProperty.call(prevSnap, k);
+    const changed = !hadPrev || String(prevSnap[k]) !== valStr;
+    nextSnap[k] = prop.value;
+
+    if (!isStartupBatch) {
+      // Живой клик/перетаскивание в правой панели WE — применяем всегда
+      effectiveProps[k] = prop;
+    } else if (!preserveExistingOnFirstSnap && (!hasLocal || (hadPrev && changed))) {
+      // Первый запуск вообще (!hasLocal) ИЛИ пользователь реально поменял свойство в WE до перезагрузки
+      effectiveProps[k] = prop;
+    }
+  }
+
+  _saveWeSnapshot(nextSnap);
+
+  if (Object.keys(effectiveProps).length === 0) return;
+
+  if (effectiveProps.we_aspect && effectiveProps.we_aspect.value !== undefined) {
+    const v = parseInt(effectiveProps.we_aspect.value, 10);
+    if (Number.isFinite(v)) scene.setAspect(v);
+  }
+  if (effectiveProps.we_zoom && effectiveProps.we_zoom.value !== undefined) {
+    const v = Number(effectiveProps.we_zoom.value);
+    if (Number.isFinite(v)) scene.setCameraZoom(v);
+  }
+  if (effectiveProps.we_bottom_offset && effectiveProps.we_bottom_offset.value !== undefined) {
+    const v = Number(effectiveProps.we_bottom_offset.value);
+    if (Number.isFinite(v)) scene.setBottomOffsetPct(v);
+  }
+  if (effectiveProps.we_dim && effectiveProps.we_dim.value !== undefined) {
+    const v = Number(effectiveProps.we_dim.value);
+    if (Number.isFinite(v)) scene.setBgDimPct(v);
+  }
+
+  if ((effectiveProps.we_lat && effectiveProps.we_lat.value !== undefined) ||
+      (effectiveProps.we_lon && effectiveProps.we_lon.value !== undefined)) {
+    scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
+  }
+
+  const syncModeChanged = Boolean(effectiveProps.we_sync_mode || effectiveProps.we_realistic);
+  const seasonChanged = Boolean(effectiveProps.we_season);
+  const timeModeChanged = Boolean(effectiveProps.we_time_mode);
+  const weatherChanged = Boolean(effectiveProps.we_weather || effectiveProps.we_precip);
+
+  if (syncModeChanged) {
     if (weBridge.syncMode === 'mpei') {
       scene.setTimeMode('realistic_mpei');
     } else if (weBridge.syncMode === 'custom') {
@@ -94,33 +158,46 @@ function applyWallpaperUserProperties(scene, properties) {
       else scene.setTimeMode('auto');
       scene.setWeather(weBridge.manualWeather);
     }
+  } else {
+    // Адресное применение каждого поля без сброса соседних
+    if (seasonChanged) scene.setSeason(weBridge.manualSeason);
+    if (timeModeChanged) {
+      if (weBridge.manualTimeMode === 'day') scene.setNight(false);
+      else if (weBridge.manualTimeMode === 'night') scene.setNight(true);
+      else scene.setTimeMode('auto');
+    }
+    if (weatherChanged) scene.setWeather(weBridge.manualWeather);
   }
-  if (properties.we_peds && properties.we_peds.value !== undefined) {
-    scene.setMaxPeds(Number(properties.we_peds.value));
+
+  if (effectiveProps.we_peds && effectiveProps.we_peds.value !== undefined) {
+    scene.setMaxPeds(Number(effectiveProps.we_peds.value));
   }
-  if (properties.we_smokers && properties.we_smokers.value !== undefined) {
-    scene.setSmokerCount(Number(properties.we_smokers.value));
+  if (effectiveProps.we_smokers && effectiveProps.we_smokers.value !== undefined) {
+    scene.setSmokerCount(Number(effectiveProps.we_smokers.value));
   }
-  if (properties.we_cars && properties.we_cars.value !== undefined) {
-    scene.setMaxCarsPerDir(Number(properties.we_cars.value));
+  if (effectiveProps.we_cars && effectiveProps.we_cars.value !== undefined) {
+    scene.setMaxCarsPerDir(Number(effectiveProps.we_cars.value));
   }
-  if (properties.we_riders && properties.we_riders.value !== undefined) {
-    scene.setMaxRiders(Number(properties.we_riders.value));
+  if (effectiveProps.we_riders && effectiveProps.we_riders.value !== undefined) {
+    scene.setMaxRiders(Number(effectiveProps.we_riders.value));
   }
-  if (properties.we_crt && properties.we_crt.value !== undefined) {
-    scene.setCrt(Boolean(properties.we_crt.value));
+  if (effectiveProps.we_crt && effectiveProps.we_crt.value !== undefined) {
+    scene.setCrt(Boolean(effectiveProps.we_crt.value));
   }
-  if (properties.we_show_temp && properties.we_show_temp.value !== undefined) {
-    scene.setShowClockTemp(Boolean(properties.we_show_temp.value));
+  if (effectiveProps.we_show_temp && effectiveProps.we_show_temp.value !== undefined) {
+    scene.setShowClockTemp(Boolean(effectiveProps.we_show_temp.value));
   }
-  if (properties.we_volume && properties.we_volume.value !== undefined) {
-    scene.setMusicVolumePct(Number(properties.we_volume.value));
+  if (effectiveProps.we_volume && effectiveProps.we_volume.value !== undefined) {
+    scene.setMusicVolumePct(Number(effectiveProps.we_volume.value));
   }
-  if (properties.we_sfx && properties.we_sfx.value !== undefined) {
-    scene.setSfxEnabled(Boolean(properties.we_sfx.value));
+  if (effectiveProps.we_sfx && effectiveProps.we_sfx.value !== undefined) {
+    scene.setSfxEnabled(Boolean(effectiveProps.we_sfx.value));
   }
-  if (properties.we_track && properties.we_track.value !== undefined) {
-    const t = parseInt(properties.we_track.value, 10);
+  if (effectiveProps.we_sfx_volume && effectiveProps.we_sfx_volume.value !== undefined) {
+    scene.setSfxVolumePct(Number(effectiveProps.we_sfx_volume.value));
+  }
+  if (effectiveProps.we_track && effectiveProps.we_track.value !== undefined) {
+    const t = parseInt(effectiveProps.we_track.value, 10);
     if (Number.isFinite(t)) scene.setMusicTrack(t);
   }
 }

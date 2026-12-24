@@ -328,6 +328,16 @@
         "text": "Звуки (интерфейс и пасхалки) / UI & Easter Egg SFX",
         "type": "bool",
         "value": true
+      },
+      "we_sfx_volume": {
+        "order": 21,
+        "text": "Громкость эффектов (%) / SFX Volume (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 100,
+        "editable": true,
+        "condition": "we_sfx.value == true"
       }
     }
   }

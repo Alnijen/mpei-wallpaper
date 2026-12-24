@@ -170,7 +170,11 @@ class MpeiDesktopWallpaper {
     this.musicVolInput = document.getElementById('musicVolInput');
     this.sfxToggleBtn = document.getElementById('sfxToggleBtn');
     this.sfxStateLabel = document.getElementById('sfxStateLabel');
+    this.sfxVolSliderBar = document.getElementById('sfxVolSliderBar');
+    this.sfxVolRange = document.getElementById('sfxVolRange');
+    this.sfxVolInput = document.getElementById('sfxVolInput');
 
+    let restoreMusicActive = false;
     try {
       const raw = localStorage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
@@ -179,7 +183,9 @@ class MpeiDesktopWallpaper {
           this.audio.trackIndex = p.trackIndex;
         }
         if (Number.isFinite(p.musicVolume)) this.audio.setMusicVolume(p.musicVolume);
+        if (Number.isFinite(p.sfxVolume)) this.audio.setSfxVolume(p.sfxVolume);
         if (typeof p.sfxEnabled === 'boolean') this.audio.setSfxEnabled(p.sfxEnabled);
+        if (p.musicActive === true) restoreMusicActive = true;
       }
     } catch (e) {}
 
@@ -187,7 +193,9 @@ class MpeiDesktopWallpaper {
       try {
         localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
           trackIndex: this.audio.trackIndex,
+          musicActive: this.wpMusicActive,
           musicVolume: this.audio.musicVolume,
+          sfxVolume: this.audio.sfxVolume,
           sfxEnabled: this.audio.sfxEnabled
         }));
       } catch (e) {}
@@ -204,6 +212,12 @@ class MpeiDesktopWallpaper {
       if (this.sfxStateLabel) {
         this.sfxStateLabel.textContent = this.audio.sfxEnabled ? 'ВКЛ' : 'ВЫКЛ';
       }
+      const sfxPct = String(Math.round((this.audio.sfxVolume ?? 1) * 100));
+      if (this.sfxVolRange) this.sfxVolRange.value = sfxPct;
+      if (this.sfxVolInput) this.sfxVolInput.value = sfxPct;
+      if (this.sfxVolSliderBar) {
+        this.sfxVolSliderBar.style.opacity = this.audio.sfxEnabled ? '1' : '0.48';
+      }
       const volPct = String(Math.round((this.audio.musicVolume ?? 1) * 100));
       if (this.musicVolRange) this.musicVolRange.value = volPct;
       if (this.musicVolInput) this.musicVolInput.value = volPct;
@@ -218,6 +232,12 @@ class MpeiDesktopWallpaper {
         const nextVal = !this.audio.sfxEnabled;
         this.setSfxEnabled(nextVal);
         if (nextVal) this.audio.playUiClick();
+      });
+    }
+
+    if (this.sfxVolRange && this.sfxVolInput) {
+      bindRangeNumberPair(this.sfxVolRange, this.sfxVolInput, 0, 100, false, (val) => {
+        this.setSfxVolumePct(val);
       });
     }
 
@@ -238,6 +258,13 @@ class MpeiDesktopWallpaper {
       bindRangeNumberPair(this.musicVolRange, this.musicVolInput, 0, 100, false, (val) => {
         this.setMusicVolumePct(val);
       });
+    }
+
+    if (restoreMusicActive) {
+      this.wpMusicActive = true;
+      this.audio.setMusicEnabled(true);
+      this.audio.setTrack(this.audio.trackIndex, false);
+      this.audio.startMusic();
     }
 
     this._syncMusicUI();
@@ -271,6 +298,15 @@ class MpeiDesktopWallpaper {
   setSfxEnabled(flag) {
     if (!this.audio) return;
     this.audio.setSfxEnabled(Boolean(flag));
+    if (this._syncMusicUI) this._syncMusicUI();
+    if (this._saveAudioPrefs) this._saveAudioPrefs();
+  }
+
+  setSfxVolumePct(pct) {
+    if (!this.audio) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!Number.isFinite(clamped)) return;
+    this.audio.setSfxVolume(clamped / 100);
     if (this._syncMusicUI) this._syncMusicUI();
     if (this._saveAudioPrefs) this._saveAudioPrefs();
   }

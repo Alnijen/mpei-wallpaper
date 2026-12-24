@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=18">
+  <link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
   <div class="wallpaper-stage">
@@ -173,6 +173,13 @@
               <strong id="sfxStateLabel">ВКЛ</strong>
             </button>
 
+            <!-- Громкость эффектов (интерфейс и пасхалки) -->
+            <div class="slider-bar" id="sfxVolSliderBar" style="margin-top: 4px;">
+              <span class="track-label">ГРОМКОСТЬ ЭФФЕКТОВ (%):</span>
+              <input type="range" id="sfxVolRange" class="paper-range" min="0" max="100" step="1" value="100">
+              <input type="number" id="sfxVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
+            </div>
+
             <!-- Показ реальной температуры на красном табло МЭИ -->
             <button id="tempToggleBtn" type="button" class="paper-toggle" style="margin-top: 4px;">
               <span>Температура на часах:</span>
@@ -221,12 +228,12 @@
   </div>
 
   <!-- Модули приложения (подключены без ES-импортов для работы и локально, и в Electron/Capacitor) -->
-  <script src="js/constants.js?v=18"></script>
-  <script src="js/audio-engine.js?v=18"></script>
-  <script src="js/tracks.js?v=18"></script>
-  <script src="js/scene-core.js?v=18"></script>
-  <script src="js/scene-render.js?v=18"></script>
-  <script src="js/scene-crowd.js?v=18"></script>
-  <script src="js/main.js?v=18"></script>
+  <script src="js/constants.js?v=19"></script>
+  <script src="js/audio-engine.js?v=19"></script>
+  <script src="js/tracks.js?v=19"></script>
+  <script src="js/scene-core.js?v=19"></script>
+  <script src="js/scene-render.js?v=19"></script>
+  <script src="js/scene-crowd.js?v=19"></script>
+  <script src="js/main.js?v=19"></script>
 </body>
 </html>

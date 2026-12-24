@@ -9,6 +9,7 @@ class MegaDriveFMAudio {
 
     this.musicEnabled = true;
     this.musicVolume = 1.0;
+    this.sfxVolume = 1.0;
     this.weVolumeScale = 1.0;
     this.sfxEnabled = true;
     this.isPlaying = false;
@@ -202,7 +203,7 @@ class MegaDriveFMAudio {
         this.psgBus.connect(psgLpf).connect(this.musicGain);
 
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = this.sfxEnabled ? 0.56 : 0.0001;
+        this.sfxGain.gain.value = this._getTargetSfxGain();
         this.sfxGain.connect(comp);
 
         this.sfxYmBus = this.ctx.createGain();
@@ -244,11 +245,18 @@ class MegaDriveFMAudio {
     } catch (e) {}
   }
 
+  _getTargetSfxGain() {
+    if (!this.sfxEnabled || this._wpPaused || this.sfxVolume <= 0 || this.weVolumeScale <= 0) {
+      return 0.0001;
+    }
+    return Math.max(0.0001, 0.56 * this.sfxVolume * this.weVolumeScale);
+  }
+
   _prepareSfx() {
-    if (!this.sfxEnabled || this._wpPaused || this.weVolumeScale <= 0) return false;
+    if (!this.sfxEnabled || this._wpPaused || this.sfxVolume <= 0 || this.weVolumeScale <= 0) return false;
     this.unlock();
     if (!this.ctx || !this.sfxYmBus || !this.sfxPsgBus) return false;
-    this.sfxGain.gain.setValueAtTime(Math.max(0.0001, 0.56 * this.weVolumeScale), this.ctx.currentTime);
+    this.sfxGain.gain.setValueAtTime(this._getTargetSfxGain(), this.ctx.currentTime);
     return true;
   }
 
@@ -299,7 +307,7 @@ class MegaDriveFMAudio {
     }
     if (this.ctx && this.sfxGain) {
       this.sfxGain.gain.setTargetAtTime(
-        (this.sfxEnabled && this.weVolumeScale > 0) ? Math.max(0.0001, 0.56 * this.weVolumeScale) : 0.0001,
+        this._getTargetSfxGain(),
         this.ctx.currentTime, 0.03
       );
     }
@@ -309,8 +317,19 @@ class MegaDriveFMAudio {
     this.sfxEnabled = Boolean(v);
     if (this.ctx && this.sfxGain) {
       this.sfxGain.gain.setTargetAtTime(
-        (this.sfxEnabled && this.weVolumeScale > 0) ? Math.max(0.0001, 0.56 * this.weVolumeScale) : 0.0001,
+        this._getTargetSfxGain(),
         this.ctx.currentTime, 0.02
+      );
+    }
+  }
+
+  setSfxVolume(v) {
+    const norm = Math.max(0, Math.min(1, Number(v)));
+    this.sfxVolume = Number.isFinite(norm) ? norm : 1.0;
+    if (this.ctx && this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(
+        this._getTargetSfxGain(),
+        this.ctx.currentTime, 0.03
       );
     }
   }
