@@ -1776,8 +1776,11 @@ class MpeiDesktopWallpaper {
   }
 
   _computeAdaptiveMode() {
-    const winW = Math.max(240, window.innerWidth || 712);
-    const winH = Math.max(240, window.innerHeight || 400);
+    const lwSize = (typeof window !== 'undefined' && window.__mpeiLwSize && window.__mpeiLwSize.w > 0 && window.__mpeiLwSize.h > 0)
+      ? window.__mpeiLwSize
+      : null;
+    const winW = lwSize ? lwSize.w : Math.max(240, window.innerWidth || 712);
+    const winH = lwSize ? lwSize.h : Math.max(240, window.innerHeight || 400);
     const r = winW / winH;
 
     let w, h, isMobile = false;
@@ -1857,8 +1860,13 @@ class MpeiDesktopWallpaper {
     this.ctx.imageSmoothingEnabled = false;
 
     if (this.screenFrame) {
+      const lwSize = (typeof window !== 'undefined' && window.__mpeiLwSize && window.__mpeiLwSize.w > 0 && window.__mpeiLwSize.h > 0)
+        ? window.__mpeiLwSize
+        : null;
       const frameRatio = this.viewW / this.viewH;
-      const winRatio = (window.innerWidth || this.viewW) / (window.innerHeight || this.viewH);
+      const winRatio = lwSize
+        ? (lwSize.w / lwSize.h)
+        : ((window.innerWidth || this.viewW) / (window.innerHeight || this.viewH));
       if (this.autoAspect && Math.abs(winRatio - frameRatio) < 0.03) {
         this.screenFrame.style.width = '100vw';
         this.screenFrame.style.height = '100vh';
@@ -1870,6 +1878,12 @@ class MpeiDesktopWallpaper {
         this.screenFrame.style.maxHeight = '100vh';
         this.screenFrame.style.maxWidth = (100 * frameRatio).toFixed(4) + 'vh';
       }
+    }
+
+    if (typeof window !== 'undefined' && window.MpeiAndroidLwBridge && typeof window.MpeiAndroidLwBridge.syncCanvasSize === 'function') {
+      try {
+        window.MpeiAndroidLwBridge.syncCanvasSize(this.viewW, this.viewH);
+      } catch (e) {}
     }
 
     if (this.clouds && (prevW !== this.viewW || prevPadY !== this.padY)) {
