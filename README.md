@@ -79,9 +79,20 @@ mpei-wallpaper/
 └── package.json
 ```
 
-### Запуск и сборка под разные платформы
+<a id="install-ru"></a>
 
-- **Готовые сборки (Releases):** в разделе **Releases** доступны готовые файлы для Windows (`MPEI-Portable.exe`, `MPEI-Setup.exe`), Android (`MPEI-Android.apk` — работает как отдельное приложение и как **системные живые обои Android** через кнопку «УСТАНОВИТЬ КАК ОБОИ» в меню вкладки «Экран») и единый автономный файл `mpei-single.html` (работает в любом браузере на ПК и смартфонах без установки; по веб-ссылке можно добавить на главный экран как офлайн-приложение). Для Wallpaper Engine на ПК проще всего подписаться в [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) или импортировать `www/project.json` вручную.
+### Установка готовых сборок
+
+| Платформа | Что скачать и как запустить |
+| :--- | :--- |
+| **Wallpaper Engine (ПК)** | Подпишитесь в [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) (обновления приходят автоматически) или импортируйте `www/project.json` вручную. |
+| **Windows (без установки)** | Скачайте `MPEI-Portable.exe` в разделе [Releases](https://github.com/Alnijen/mpei-wallpaper/releases) и запустите напрямую. |
+| **Windows (установщик)** | Скачайте и запустите `MPEI-Setup.exe` из [Releases](https://github.com/Alnijen/mpei-wallpaper/releases) (создаст ярлыки в системе). |
+| **Android (приложение + живые обои)** | Установите `MPEI-Android.apk` из [Releases](https://github.com/Alnijen/mpei-wallpaper/releases). Чтобы поставить на рабочий стол как живые обои: нажмите на красные часы МЭИ → вкладка **ЭКРАН** → **«УСТАНОВИТЬ КАК ОБОИ»**. |
+| **Браузер / iOS / macOS / Linux** | Скачайте `mpei-single.html` и откройте двойным кликом, либо откройте [онлайн-версию](https://alnijen.github.io/mpei-wallpaper/www/) и добавьте на экран «Домой» как офлайн-приложение. |
+
+### Сборка из исходников
+
 - **Установка пакетов для сборки** (требуется [Node.js LTS](https://nodejs.org/)):
   ```bash
   npm install
@@ -183,9 +194,20 @@ mpei-wallpaper/
 └── package.json
 ```
 
-### Running & Building for Platforms
+<a id="install-en"></a>
 
-- **Prebuilt Releases:** ready-to-run downloads are available under **Releases** for Windows (`MPEI-Portable.exe`, `MPEI-Setup.exe`), Android (`MPEI-Android.apk` — runs both as a standalone app and as a **native Android Live Wallpaper** via the "SET AS WALLPAPER" button in the Display tab), and a standalone `mpei-single.html` file (runs in any desktop or mobile browser with no install; can be installed to the home screen as an offline fullscreen PWA). For Wallpaper Engine on PC, subscribe directly on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) or import `www/project.json` manually.
+### How to Install (Prebuilt Releases)
+
+| Platform | Download & Setup |
+| :--- | :--- |
+| **Wallpaper Engine (PC)** | Subscribe on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859765292) (updates automatically) or import `www/project.json` manually. |
+| **Windows (Portable)** | Download `MPEI-Portable.exe` from [Releases](https://github.com/Alnijen/mpei-wallpaper/releases) and run directly without installing. |
+| **Windows (Installer)** | Download and run `MPEI-Setup.exe` from [Releases](https://github.com/Alnijen/mpei-wallpaper/releases). |
+| **Android (App + Live Wallpaper)** | Install `MPEI-Android.apk` from [Releases](https://github.com/Alnijen/mpei-wallpaper/releases). To set it as your system live wallpaper: tap the red MPEI clock → **ЭКРАН (Display)** tab → **«УСТАНОВИТЬ КАК ОБОИ»**. |
+| **Browser / iOS / macOS / Linux** | Download and open `mpei-single.html` directly, or open the [live web demo](https://alnijen.github.io/mpei-wallpaper/www/) and add it to your home screen as an offline PWA. |
+
+### Building from Source
+
 - **Install Build Packages** (requires [Node.js LTS](https://nodejs.org/)):
   ```bash
   npm install
