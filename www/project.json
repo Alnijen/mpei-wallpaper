@@ -37,6 +37,10 @@
             "value": "3"
           },
           {
+            "label": "5:4",
+            "value": "6"
+          },
+          {
             "label": "9:19.5 (Телефон / Phone)",
             "value": "4"
           },
@@ -54,6 +58,22 @@
         "max": 140,
         "value": 100,
         "editable": true
+      },
+      "we_ui_scale": {
+        "order": 23,
+        "text": "Масштаб интерфейса (%) / UI Scale (%)",
+        "type": "slider",
+        "min": 75,
+        "max": 160,
+        "value": 100,
+        "editable": true
+      },
+      "we_custom_music_dir": {
+        "order": 24,
+        "text": "Своя музыка (папка) / Custom Music Folder",
+        "type": "directory",
+        "mode": "fetchall",
+        "value": ""
       },
       "we_bottom_offset": {
         "order": 4,
@@ -77,21 +97,17 @@
         "editable": true
       },
       "we_sync_mode": {
-        "text": "Синхронизация погоды и времени / Weather & Time Sync",
+        "text": "Локация для АВТО-режимов / Auto Location",
         "type": "combo",
         "value": "mpei",
         "options": [
           {
-            "label": "Реалистично: Москва (МЭИ) / Realistic: Moscow (MPEI)",
+            "label": "Москва (МЭИ) / Moscow (MPEI)",
             "value": "mpei"
           },
           {
-            "label": "Реалистично: мои координаты / Realistic: My Coordinates",
+            "label": "Мои координаты / Custom Coordinates",
             "value": "custom"
-          },
-          {
-            "label": "Вручную / Manual",
-            "value": "manual"
           }
         ],
         "order": 6
@@ -127,9 +143,12 @@
         "order": 10,
         "text": "Время года / Season",
         "type": "combo",
-        "value": "2",
-        "condition": "we_sync_mode.value == 'manual'",
+        "value": "auto",
         "options": [
+          {
+            "label": "Авто (по календарю) / Auto",
+            "value": "auto"
+          },
           {
             "label": "Лето / Summer",
             "value": "0"
@@ -153,8 +172,11 @@
         "text": "Сутки / Time of Day",
         "type": "combo",
         "value": "auto",
-        "condition": "we_sync_mode.value == 'manual'",
         "options": [
+          {
+            "label": "Авто (по часам) / Auto",
+            "value": "auto"
+          },
           {
             "label": "День / Day",
             "value": "day"
@@ -162,19 +184,18 @@
           {
             "label": "Ночь / Night",
             "value": "night"
-          },
-          {
-            "label": "Авто (по часам) / Auto (clock)",
-            "value": "auto"
           }
         ]
       },
       "we_weather": {
         "text": "Погода / Weather",
         "type": "combo",
-        "value": "clear",
-        "condition": "we_sync_mode.value == 'manual'",
+        "value": "auto",
         "options": [
+          {
+            "label": "Авто (реальная погода) / Auto (Live)",
+            "value": "auto"
+          },
           {
             "label": "Ясно / Clear",
             "value": "clear"

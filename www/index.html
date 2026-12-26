@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: file:; connect-src 'self' https://api.open-meteo.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#080c14">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=20">
+  <link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
   <div class="wallpaper-stage">
@@ -47,13 +47,12 @@
 
             <!-- Вкладка 1: Погода и время -->
             <div class="settings-tab-panel is-active" data-tab-panel="weather" role="tabpanel">
-              <!-- Синхронизация погоды, сезона и времени суток -->
-              <div class="track-bar">
-                <span class="track-label" id="syncModeLabel">ПОГОДА И ВРЕМЯ: ВРУЧНУЮ</span>
-                <div class="track-btns" role="group" aria-label="Синхронизация погоды и времени">
-                  <button type="button" class="env-chip is-active" data-sync-mode="manual">ВРУЧНУЮ</button>
-                  <button type="button" class="env-chip" data-sync-mode="mpei">МЭИ (МСК)</button>
-                  <button type="button" class="env-chip" data-sync-mode="custom">КООРДИНАТЫ</button>
+              <!-- Локация (источник для режимов АВТО) -->
+              <div class="track-bar" id="locationBar">
+                <span class="track-label" id="syncModeLabel">ЛОКАЦИЯ: МЭИ (МСК)</span>
+                <div class="track-btns" role="group" aria-label="Локация для авторежима">
+                  <button type="button" class="env-chip is-active" data-loc-mode="mpei">МЭИ (МСК)</button>
+                  <button type="button" class="env-chip" data-loc-mode="custom">КООРДИНАТЫ</button>
                 </div>
                 <div class="coords-block" id="customCoordsRow" style="display: none;">
                   <div class="coords-row">
@@ -77,6 +76,7 @@
               <div class="track-bar">
                 <span class="track-label" id="seasonNameLabel">СЕЗОН: ЗИМА</span>
                 <div class="track-btns" role="group" aria-label="Выбор сезона">
+                  <button type="button" class="env-chip" data-season="auto">АВТО</button>
                   <button type="button" class="env-chip" data-season="0">ЛЕТ</button>
                   <button type="button" class="env-chip" data-season="1">ОСН</button>
                   <button type="button" class="env-chip is-active" data-season="2">ЗИМ</button>
@@ -88,9 +88,9 @@
               <div class="track-bar">
                 <span class="track-label" id="dayTimeNameLabel">СУТКИ: ДЕНЬ</span>
                 <div class="track-btns" role="group" aria-label="Время суток">
+                  <button type="button" class="env-chip" data-night="2">АВТО</button>
                   <button type="button" class="env-chip is-active" data-night="0">ДЕНЬ</button>
                   <button type="button" class="env-chip" data-night="1">НОЧЬ</button>
-                  <button type="button" class="env-chip" data-night="2">АВТО</button>
                 </div>
               </div>
 
@@ -98,6 +98,7 @@
               <div class="track-bar">
                 <span class="track-label" id="weatherNameLabel">ПОГОДА: ЯСНО</span>
                 <div class="track-btns weather-btns-grid" role="group" aria-label="Погода">
+                  <button type="button" class="env-chip" data-weather="auto">АВТО</button>
                   <button type="button" class="env-chip is-active" data-weather="clear">ЯСНО</button>
                   <button type="button" class="env-chip" data-weather="cloudy">ОБЛ</button>
                   <button type="button" class="env-chip" data-weather="overcast">ПАСМ</button>
@@ -155,13 +156,27 @@
 
             <!-- Вкладка 3: Музыка и звуки -->
             <div class="settings-tab-panel" data-tab-panel="sound" role="tabpanel">
-              <!-- Единый выбор музыкального FM-трека (14 треков в 2 ровных ряда) -->
+              <!-- Встроенный плеер: 14 FM-треков (YM2612 + SN76489) или свой плейлист -->
               <div class="track-bar" id="unifiedMusicBar" style="margin-top: 2px;">
+                <div class="player-source-row" role="group" aria-label="Источник музыки">
+                  <button type="button" class="env-chip is-active" data-music-src="fm">FM-СИНТ (14)</button>
+                  <button type="button" class="env-chip" data-music-src="custom">СВОЙ ПЛЕЙЛИСТ</button>
+                </div>
                 <div class="music-header-row">
                   <span class="track-label" id="unifiedMusicLabel">ТРЕК 1: АВРАЛ</span>
-                  <button type="button" class="env-chip" id="musicOffChip">ВЫКЛ</button>
+                  <button type="button" class="env-chip" id="musicModeBtn" title="Режим воспроизведения">ПОВТОР ТРЕКА</button>
                 </div>
-                <div class="track-btns" role="group" aria-label="Выбор трека">
+                <div class="player-controls-row" role="group" aria-label="Управление плеером">
+                  <button type="button" class="env-chip" id="musicPrevBtn" aria-label="Предыдущий трек">◀ ПРЕД</button>
+                  <button type="button" class="env-chip" id="musicPlayPauseBtn" aria-label="Пуск или пауза">▶ ИГРАТЬ</button>
+                  <button type="button" class="env-chip" id="musicNextBtn" aria-label="Следующий трек">СЛЕД ▶</button>
+                  <button type="button" class="env-chip" id="musicOffChip" aria-label="Выключить музыку">■ СТОП</button>
+                </div>
+                <div class="player-seek-row">
+                  <input type="range" id="musicSeekRange" class="paper-range player-seek-range" min="0" max="1000" step="1" value="0" aria-label="Перемотка трека" title="Перемотать трек">
+                  <span class="player-time-label" id="musicTimeLabel">0:00 / 0:00</span>
+                </div>
+                <div class="track-btns" id="fmTrackGrid" role="group" aria-label="Выбор трека">
                   <button type="button" class="env-chip is-active" data-umusic="0">1</button>
                   <button type="button" class="env-chip" data-umusic="1">2</button>
                   <button type="button" class="env-chip" data-umusic="2">3</button>
@@ -177,20 +192,32 @@
                   <button type="button" class="env-chip" data-umusic="12">13</button>
                   <button type="button" class="env-chip" data-umusic="13">14</button>
                 </div>
-                <div class="slider-bar" style="margin-top: 6px; margin-bottom: 0;">
+                <!-- Панель своего плейлиста (папка / файлы + список треков) -->
+                <div class="custom-playlist-box" id="customPlaylistBox" style="display: none;">
+                  <div class="custom-playlist-actions">
+                    <button type="button" class="env-chip" id="pickMusicFolderBtn">ПАПКА</button>
+                    <button type="button" class="env-chip" id="pickMusicFilesBtn">ФАЙЛЫ</button>
+                    <button type="button" class="env-chip" id="togglePlaylistBtn">СПИСОК (0)</button>
+                  </div>
+                  <input type="file" id="customFolderInput" webkitdirectory directory multiple accept="audio/*" style="display: none;">
+                  <input type="file" id="customFilesInput" multiple accept="audio/*" style="display: none;">
+                  <div class="custom-playlist-hint" id="customPlaylistHint">Выбери папку/файлы здесь или в правой панели Wallpaper Engine («Своя музыка»).</div>
+                  <div class="custom-playlist-drawer" id="customPlaylistDrawer" style="display: none;"></div>
+                </div>
+                <div class="slider-bar" style="margin-top: 4px; margin-bottom: 0;">
                   <span class="track-label">ГРОМКОСТЬ (%):</span>
                   <input type="range" id="musicVolRange" class="paper-range" min="0" max="100" step="1" value="100">
                   <input type="number" id="musicVolInput" class="paper-num-input" min="0" max="100" step="1" value="100">
                 </div>
               </div>
 
-              <!-- Звуки интерфейса и пасхалок (отдельно от музыки) -->
+              <!-- Звуки интерфейса, грома и пасхалок (отдельно от музыки) -->
               <button id="sfxToggleBtn" type="button" class="paper-toggle" style="margin-top: 6px;">
-                <span>Звуки (интерфейс и пасхалки):</span>
+                <span>Звуки (интерфейс, гром, пасхалки):</span>
                 <strong id="sfxStateLabel">ВКЛ</strong>
               </button>
 
-              <!-- Громкость эффектов (интерфейс и пасхалки) -->
+              <!-- Громкость эффектов (интерфейс, гром и пасхалки) -->
               <div class="slider-bar" id="sfxVolSliderBar" style="margin-top: 4px;">
                 <span class="track-label">ГРОМКОСТЬ ЭФФЕКТОВ (%):</span>
                 <input type="range" id="sfxVolRange" class="paper-range" min="0" max="100" step="1" value="100">
@@ -203,22 +230,30 @@
               <!-- Разрешение / Формат экрана -->
               <div class="track-bar">
                 <span class="track-label" id="aspectNameLabel">ЭКРАН: АВТО</span>
-                <div class="track-btns" role="group" aria-label="Формат экрана">
+                <div class="track-btns aspect-btns-grid" role="group" aria-label="Формат экрана">
                   <button type="button" class="env-chip is-active" data-aspect="-1">АВТО</button>
                   <button type="button" class="env-chip" data-aspect="0">16:9</button>
                   <button type="button" class="env-chip" data-aspect="1">16:10</button>
                   <button type="button" class="env-chip" data-aspect="2">21:9</button>
                   <button type="button" class="env-chip" data-aspect="3">4:3</button>
+                  <button type="button" class="env-chip" data-aspect="6">5:4</button>
                   <button type="button" class="env-chip" data-aspect="4">9:19.5</button>
                   <button type="button" class="env-chip" data-aspect="5">9:20</button>
                 </div>
               </div>
 
-              <!-- Масштаб внутри выбранного разрешения -->
+              <!-- Масштаб сцены внутри выбранного разрешения -->
               <div class="slider-bar">
-                <span class="track-label">МАСШТАБ (%):</span>
+                <span class="track-label">МАСШТАБ СЦЕНЫ (%):</span>
                 <input type="range" id="zoomRange" class="paper-range" min="75" max="140" step="1" value="100">
                 <input type="number" id="zoomInput" class="paper-num-input" min="75" max="140" step="1" value="100">
+              </div>
+
+              <!-- Масштаб интерфейса (размер меню настроек) -->
+              <div class="slider-bar">
+                <span class="track-label">МАСШТАБ МЕНЮ (%):</span>
+                <input type="range" id="uiScaleRange" class="paper-range" min="75" max="160" step="1" value="100">
+                <input type="number" id="uiScaleInput" class="paper-num-input" min="75" max="160" step="1" value="100">
               </div>
 
               <!-- Отступ снизу (под панель задач) -->
@@ -240,12 +275,15 @@
                 <span>CRT (сканлайны):</span>
                 <strong id="crtStateLabel">ВКЛ</strong>
               </button>
+
+              <!-- Установка системных живых обоев (показывается только внутри Android APK) -->
+              <button id="setAndroidWallpaperBtn" type="button" class="paper-btn" style="display: none; margin-top: 6px;">УСТАНОВИТЬ КАК ОБОИ</button>
             </div>
 
             <button id="closeSettingsBtn" type="button" class="paper-btn">СКРЫТЬ</button>
 
             <div class="author-edge">
-              <span>v1.3.0</span>
+              <span>v1.4.0</span>
               <span>автор: <strong style="color:#1c1e22;">Alnijen</strong></span>
             </div>
           </div>
@@ -255,12 +293,12 @@
   </div>
 
   <!-- Модули приложения (подключены без ES-импортов для работы и локально, и в Electron/Capacitor) -->
-  <script src="js/constants.js?v=20"></script>
-  <script src="js/audio-engine.js?v=20"></script>
-  <script src="js/tracks.js?v=20"></script>
-  <script src="js/scene-core.js?v=20"></script>
-  <script src="js/scene-render.js?v=20"></script>
-  <script src="js/scene-crowd.js?v=20"></script>
-  <script src="js/main.js?v=20"></script>
+  <script src="js/constants.js?v=24"></script>
+  <script src="js/audio-engine.js?v=24"></script>
+  <script src="js/tracks.js?v=24"></script>
+  <script src="js/scene-core.js?v=24"></script>
+  <script src="js/scene-render.js?v=24"></script>
+  <script src="js/scene-crowd.js?v=24"></script>
+  <script src="js/main.js?v=24"></script>
 </body>
 </html>

@@ -1234,7 +1234,7 @@ extendClass(MpeiDesktopWallpaper, class {
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(dc.dir === 1 ? x : x + 6, y - 2, 1, 1);
 
-      if (pal.isAmbulance || pal.isSkSedan || pal.isSkVan) {
+      if (pal.isAmbulance || pal.isFireTruck || pal.isSkSedan || pal.isSkVan) {
         const flash = Math.floor(this.time * 10) % 2 === 0;
         ctx.fillStyle = flash ? '#3b82f6' : (pal.isAmbulance ? '#ef4444' : '#60a5fa');
         ctx.fillRect(x + 3, y - 4, 1, 1);
@@ -1256,8 +1256,8 @@ extendClass(MpeiDesktopWallpaper, class {
     const by = Math.round(sc.y);
 
     if (pal.bodyType === 'courier') {
-      const mw = Math.max(3, Math.round(2.6 + p * 4.8));
-      const mh = Math.max(5, Math.round(4.6 + p * 9.8));
+      const mw = Math.max(3, Math.round(2.2 + p * 3.6));
+      const mh = Math.max(5, Math.round(4.0 + p * 7.8));
       const tireW = mw >= 6 ? 2 : 1;
       const tireH = Math.max(2, Math.round(mh * 0.34));
       const bikeTop = by - Math.round(mh * 0.60);
@@ -1307,8 +1307,8 @@ extendClass(MpeiDesktopWallpaper, class {
     }
 
     if (pal.bodyType === 'moto') {
-      const mw = Math.max(3, Math.round(2.8 + p * 5.0));
-      const mh = Math.max(5, Math.round(4.6 + p * 10.0));
+      const mw = Math.max(3, Math.round(2.4 + p * 3.8));
+      const mh = Math.max(5, Math.round(4.0 + p * 8.0));
       const tireW = mw >= 6 ? 2 : 1;
       const tireH = Math.max(2, Math.round(mh * 0.34));
       const bikeTop = by - Math.round(mh * 0.62);
@@ -1372,7 +1372,7 @@ extendClass(MpeiDesktopWallpaper, class {
     }
 
     const isSmall = pal.bodyType === 'matiz';
-    const isTall = pal.bodyType === 'suv' || pal.isAmbulance || pal.isSkVan;
+    const isTall = pal.bodyType === 'suv' || pal.bodyType === 'van' || pal.bodyType === 'boxtruck' || pal.bodyType === 'tenttruck' || pal.isAmbulance || pal.isFireTruck || pal.isSkVan;
     const wScale = isSmall ? 0.84 : (isTall ? 1.08 : 1.0);
     const hScale = isSmall ? 0.94 : (isTall ? 1.12 : 1.0);
 
@@ -1407,7 +1407,7 @@ extendClass(MpeiDesktopWallpaper, class {
       ctx.fillRect(cx - Math.floor(tw / 2) - 1, topY - 2, tw + 2, 2);
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(cx - Math.floor(tw / 2), topY - 2, tw, 1);
-    } else if (pal.isAmbulance || pal.isSkSedan || pal.isSkVan) {
+    } else if (pal.isAmbulance || pal.isFireTruck || pal.isSkSedan || pal.isSkVan) {
       const flash = Math.floor(this.time * 10) % 2 === 0;
       const bw = w >= 13 ? 6 : 2;
       const bx = cx - Math.floor(bw / 2);
@@ -4069,244 +4069,238 @@ _drawTransitStopSign(ctx, x, baseY) {
       return;
     }
 
-    // 1Б. МОТОЦИКЛ С БАЙКЕРОМ В ШЛЕМЕ (22x15)
+    // 1Б. МОТОЦИКЛ С БАЙКЕРОМ В ШЛЕМЕ (18x13 — в едином масштабе с пешеходами и велосипедистами)
     if (pal.bodyType === 'moto') {
-      // Два колеса (5x5) с металлическими дисками
-      for (const wx of [x + 1, x + w - 6]) {
+      // Два колеса (4x4) с дисками
+      for (const wx of [x + 1, x + w - 5]) {
         ctx.fillStyle = '#090d16';
-        ctx.fillRect(wx, y - 4, 5, 5);
+        ctx.fillRect(wx, y - 4, 4, 4);
         ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(wx + 1, y - 3, 3, 3);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(wx + 2, y - 2, 1, 1);
+        ctx.fillRect(wx + 1, y - 3, 2, 2);
       }
 
       // Двигатель и рама посередине между колёсами
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(x + 6, y - 6, 10, 4);
+      ctx.fillRect(x + 5, y - 5, 8, 3);
       ctx.fillStyle = '#64748b';
-      ctx.fillRect(x + 8, y - 5, 6, 2);
+      ctx.fillRect(x + 7, y - 4, 4, 1);
 
-      // Серебристая выхлопная труба сзади
+      // Выхлопная труба сзади
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(dir === 1 ? x + 2 : x + w - 8, y - 4, 6, 1);
+      ctx.fillRect(dir === 1 ? x + 2 : x + w - 7, y - 3, 5, 1);
 
       if (dir === 1) {
-        // Заднее крыло / хвост и сиденье
+        // Хвост, сиденье, бензобак и обтекатель
         ctx.fillStyle = pal.dark;
-        ctx.fillRect(x + 3, y - 7, 5, 2);
+        ctx.fillRect(x + 2, y - 6, 4, 2);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + 6, y - 8, 5, 2);
-        // Бензобак и передний обтекатель
+        ctx.fillRect(x + 5, y - 6, 4, 1);
         ctx.fillStyle = pal.body;
-        ctx.fillRect(x + 10, y - 9, 8, 4);
+        ctx.fillRect(x + 8, y - 7, 6, 3);
         ctx.fillStyle = pal.roof;
-        ctx.fillRect(x + 11, y - 9, 6, 1);
+        ctx.fillRect(x + 9, y - 7, 4, 1);
         // Передняя вилка и ветровое стекло
-        this._drawPixelLine(ctx, x + 15, y - 10, x + 18, y - 3, '#cbd5e1', 1);
+        this._drawPixelLine(ctx, x + 12, y - 8, x + 15, y - 2, '#cbd5e1', 1);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 16, y - 11, 2, 2);
-        // Фара и конус света + стоп-сигнал
+        ctx.fillRect(x + 13, y - 9, 2, 2);
+        // Фара + конус света и стоп-сигнал
         ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(x + 18, y - 9, 2, 2);
+        ctx.fillRect(x + 15, y - 7, 2, 1);
         ctx.fillStyle = 'rgba(254, 240, 138, ' + beamAlpha + ')';
-        ctx.fillRect(x + 20, y - 10, 9, 4);
+        ctx.fillRect(x + 17, y - 8, 8, 3);
         ctx.fillStyle = car.speed < 5 ? '#ff2a2a' : '#dc2626';
-        ctx.fillRect(x + 2, y - 7, 2, 2);
+        ctx.fillRect(x + 1, y - 6, 1, 2);
 
-        // Байкер: ноги на подножках, куртка с полосой, рука на руле, шлем с визором
+        // Байкер (пропорции человека ~10-12px): ноги, куртка с полосой, рука на руле, шлем 3x3
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + 8, y - 7, 3, 4);
+        ctx.fillRect(x + 7, y - 6, 2, 3);
         ctx.fillStyle = pal.jacket || '#1e293b';
-        ctx.fillRect(x + 7, y - 12, 5, 5);
+        ctx.fillRect(x + 6, y - 10, 4, 4);
         ctx.fillStyle = pal.body;
-        ctx.fillRect(x + 8, y - 11, 3, 1);
+        ctx.fillRect(x + 7, y - 9, 2, 1);
         ctx.fillStyle = '#334155';
-        ctx.fillRect(x + 12, y - 11, 3, 2);
+        ctx.fillRect(x + 10, y - 9, 2, 1);
         ctx.fillStyle = pal.helmet || '#f8fafc';
-        ctx.fillRect(x + 9, y - 16, 4, 4);
+        ctx.fillRect(x + 8, y - 13, 3, 3);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 12, y - 15, 2, 2);
+        ctx.fillRect(x + 10, y - 12, 2, 1);
       } else {
         // Зеркально влево (dir === -1)
         ctx.fillStyle = pal.dark;
-        ctx.fillRect(x + w - 8, y - 7, 5, 2);
+        ctx.fillRect(x + w - 6, y - 6, 4, 2);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + w - 11, y - 8, 5, 2);
+        ctx.fillRect(x + w - 9, y - 6, 4, 1);
         ctx.fillStyle = pal.body;
-        ctx.fillRect(x + 4, y - 9, 8, 4);
+        ctx.fillRect(x + 4, y - 7, 6, 3);
         ctx.fillStyle = pal.roof;
-        ctx.fillRect(x + 5, y - 9, 6, 1);
-        this._drawPixelLine(ctx, x + 6, y - 10, x + 3, y - 3, '#cbd5e1', 1);
+        ctx.fillRect(x + 5, y - 7, 4, 1);
+        this._drawPixelLine(ctx, x + 5, y - 8, x + 2, y - 2, '#cbd5e1', 1);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 4, y - 11, 2, 2);
+        ctx.fillRect(x + 3, y - 9, 2, 2);
         ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(x + 2, y - 9, 2, 2);
+        ctx.fillRect(x + 1, y - 7, 2, 1);
         ctx.fillStyle = 'rgba(254, 240, 138, ' + beamAlpha + ')';
-        ctx.fillRect(x - 7, y - 10, 9, 4);
+        ctx.fillRect(x - 7, y - 8, 8, 3);
         ctx.fillStyle = car.speed < 5 ? '#ff2a2a' : '#dc2626';
-        ctx.fillRect(x + w - 4, y - 7, 2, 2);
+        ctx.fillRect(x + w - 2, y - 6, 1, 2);
 
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + w - 11, y - 7, 3, 4);
+        ctx.fillRect(x + w - 9, y - 6, 2, 3);
         ctx.fillStyle = pal.jacket || '#1e293b';
-        ctx.fillRect(x + w - 12, y - 12, 5, 5);
+        ctx.fillRect(x + w - 10, y - 10, 4, 4);
         ctx.fillStyle = pal.body;
-        ctx.fillRect(x + w - 11, y - 11, 3, 1);
+        ctx.fillRect(x + w - 9, y - 9, 2, 1);
         ctx.fillStyle = '#334155';
-        ctx.fillRect(x + w - 15, y - 11, 3, 2);
+        ctx.fillRect(x + w - 12, y - 9, 2, 1);
         ctx.fillStyle = pal.helmet || '#f8fafc';
-        ctx.fillRect(x + w - 13, y - 16, 4, 4);
+        ctx.fillRect(x + w - 11, y - 13, 3, 3);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + w - 14, y - 15, 2, 2);
+        ctx.fillRect(x + w - 12, y - 12, 2, 1);
       }
 
       if (car.blinker && Math.floor(this.time * 7) % 2 === 0) {
         ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(dir === 1 ? x + 17 : x + 3, y - 8, 2, 2);
-        ctx.fillRect(dir === 1 ? x + 3 : x + w - 5, y - 8, 2, 2);
+        ctx.fillRect(dir === 1 ? x + 14 : x + 2, y - 7, 2, 1);
+        ctx.fillRect(dir === 1 ? x + 2 : x + w - 4, y - 7, 2, 1);
       }
       return;
     }
 
-    // 1В. КУРЬЕР ДОСТАВКИ (Яндекс, Самокат, Додо, Delivery Club, Ozon, ВкусВилл и др., 19x16)
+    // 1В. КУРЬЕР ДОСТАВКИ (15x13 — в едином масштабе с тротуарными велосипедистами и пешеходами)
     if (pal.bodyType === 'courier') {
       const isMoped = pal.vehicleStyle === 'moped';
       const spin = car.speed > 2 ? (Math.floor(this.time * 12) % 2) : 0;
 
-      // Два колеса (4x4)
-      for (const wx of [x + 2, x + w - 6]) {
+      // Два колеса (3x3) с лёгким вращением ступицы
+      for (const wx of [x + 1, x + w - 4]) {
         ctx.fillStyle = '#090d16';
-        ctx.fillRect(wx, y - 4, 4, 4);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(wx + 1 + spin, y - 3, 1, 2);
-        ctx.fillRect(wx + 1, y - 2 - spin, 2, 1);
+        ctx.fillRect(wx, y - 3, 3, 3);
+        ctx.fillStyle = spin ? '#cbd5e1' : '#94a3b8';
+        ctx.fillRect(wx + 1, y - 2, 1, 1);
       }
 
       if (dir === 1) {
         if (isMoped) {
-          // Скутер/мопед (Додо Пицца): корпус, подножка, рулевая колонка
+          // Компактный скутер/мопед
           ctx.fillStyle = '#0f172a';
-          ctx.fillRect(x + 4, y - 6, 11, 3);
+          ctx.fillRect(x + 3, y - 5, 9, 3);
           ctx.fillStyle = pal.body;
-          ctx.fillRect(x + 5, y - 6, 9, 2);
-          ctx.fillRect(x + 12, y - 10, 3, 5);
+          ctx.fillRect(x + 4, y - 5, 7, 2);
+          ctx.fillRect(x + 10, y - 8, 2, 4);
           ctx.fillStyle = '#94a3b8';
-          ctx.fillRect(x + 12, y - 11, 2, 1);
+          ctx.fillRect(x + 10, y - 9, 2, 1);
         } else {
-          // Электровелосипед / велосипед: рама, вилка, руль, корзинка (у Яндекса)
+          // Электровелосипед / велосипед
           ctx.fillStyle = pal.body;
-          ctx.fillRect(x + 5, y - 4, 8, 2);
-          this._drawPixelLine(ctx, x + 5, y - 4, x + 11, y - 7, pal.body, 1);
-          this._drawPixelLine(ctx, x + 12, y - 10, x + 14, y - 3, pal.body, 1);
+          ctx.fillRect(x + 4, y - 3, 7, 1);
+          this._drawPixelLine(ctx, x + 4, y - 3, x + 9, y - 6, pal.body, 1);
+          this._drawPixelLine(ctx, x + 10, y - 8, x + 12, y - 2, pal.body, 1);
           ctx.fillStyle = '#1e293b';
-          ctx.fillRect(x + 12, y - 11, 3, 1);
+          ctx.fillRect(x + 10, y - 9, 2, 1);
           if (pal.brand === 'yandex') {
             ctx.fillStyle = '#111827';
-            ctx.fillRect(x + 15, y - 9, 3, 2);
+            ctx.fillRect(x + 12, y - 7, 2, 2);
           }
         }
 
-        // Фара + световой пучок и красный стоп-сигнал сзади
+        // Фара + световой пучок и красный стоп-сигнал
         ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(x + 15, y - 8, 2, 2);
+        ctx.fillRect(x + 12, y - 7, 1, 1);
         ctx.fillStyle = 'rgba(254, 240, 138, ' + beamAlpha + ')';
-        ctx.fillRect(x + 17, y - 9, 7, 3);
+        ctx.fillRect(x + 13, y - 8, 6, 3);
         ctx.fillStyle = car.speed < 5 ? '#ff2a2a' : '#dc2626';
-        ctx.fillRect(x + 1, y - 6, 2, 1);
+        ctx.fillRect(x + 1, y - 5, 1, 1);
 
-        // Ноги курьера
+        // Курьер в масштабе пешехода/велосипедиста (ноги 2x3, куртка 3x4, голова+шлем 3x3)
         ctx.fillStyle = '#111827';
-        ctx.fillRect(x + 8, y - 7, 3, 4);
-        // Куртка + светоотражающая полоса + рука на руле
+        ctx.fillRect(x + 7, y - 6, 2, 3);
         ctx.fillStyle = pal.jacket;
-        ctx.fillRect(x + 7, y - 12, 5, 5);
+        ctx.fillRect(x + 6, y - 10, 3, 4);
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(x + 8, y - 9, 3, 1);
+        ctx.fillRect(x + 7, y - 8, 2, 1);
         ctx.fillStyle = pal.jacket;
-        ctx.fillRect(x + 11, y - 11, 3, 2);
-        // Голова + шлем / кепка
+        ctx.fillRect(x + 9, y - 9, 2, 1);
         ctx.fillStyle = '#f3d1b0';
-        ctx.fillRect(x + 9, y - 15, 3, 3);
+        ctx.fillRect(x + 7, y - 12, 3, 2);
         ctx.fillStyle = pal.helmet;
-        ctx.fillRect(x + 8, y - 16, 4, 2);
+        ctx.fillRect(x + 7, y - 13, 3, 1);
         if (isMoped) {
           ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(x + 11, y - 15, 1, 2);
+          ctx.fillRect(x + 9, y - 12, 1, 1);
         }
 
-        // Фирменный большой термокороб за спиной / на багажнике (7x7)
+        // Фирменный термокороб за спиной (5x5 с контрастной рамкой и логотипом)
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + 1, y - 13, 7, 7);
+        ctx.fillRect(x + 1, y - 11, 5, 5);
         ctx.fillStyle = pal.box;
-        ctx.fillRect(x + 2, y - 12, 5, 5);
+        ctx.fillRect(x + 2, y - 10, 3, 3);
         ctx.fillStyle = pal.boxHi;
-        ctx.fillRect(x + 2, y - 12, 5, 1);
+        ctx.fillRect(x + 2, y - 10, 3, 1);
         ctx.fillStyle = pal.boxLogo;
-        ctx.fillRect(x + 3, y - 10, 3, 2);
+        ctx.fillRect(x + 2, y - 9, 2, 1);
         if (pal.boxDot) {
           ctx.fillStyle = pal.boxDot;
-          ctx.fillRect(x + 5, y - 11, 1, 1);
+          ctx.fillRect(x + 4, y - 9, 1, 1);
         }
       } else {
         // Движение влево (dir === -1)
         if (isMoped) {
           ctx.fillStyle = '#0f172a';
-          ctx.fillRect(x + 4, y - 6, 11, 3);
+          ctx.fillRect(x + 3, y - 5, 9, 3);
           ctx.fillStyle = pal.body;
-          ctx.fillRect(x + 5, y - 6, 9, 2);
-          ctx.fillRect(x + 4, y - 10, 3, 5);
+          ctx.fillRect(x + 4, y - 5, 7, 2);
+          ctx.fillRect(x + 3, y - 8, 2, 4);
           ctx.fillStyle = '#94a3b8';
-          ctx.fillRect(x + 5, y - 11, 2, 1);
+          ctx.fillRect(x + 3, y - 9, 2, 1);
         } else {
           ctx.fillStyle = pal.body;
-          ctx.fillRect(x + 6, y - 4, 8, 2);
-          this._drawPixelLine(ctx, x + 13, y - 4, x + 8, y - 7, pal.body, 1);
-          this._drawPixelLine(ctx, x + 6, y - 10, x + 4, y - 3, pal.body, 1);
+          ctx.fillRect(x + 4, y - 3, 7, 1);
+          this._drawPixelLine(ctx, x + 10, y - 3, x + 5, y - 6, pal.body, 1);
+          this._drawPixelLine(ctx, x + 4, y - 8, x + 2, y - 2, pal.body, 1);
           ctx.fillStyle = '#1e293b';
-          ctx.fillRect(x + 4, y - 11, 3, 1);
+          ctx.fillRect(x + 3, y - 9, 2, 1);
           if (pal.brand === 'yandex') {
             ctx.fillStyle = '#111827';
-            ctx.fillRect(x + 1, y - 9, 3, 2);
+            ctx.fillRect(x + 1, y - 7, 2, 2);
           }
         }
 
         ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(x + 2, y - 8, 2, 2);
+        ctx.fillRect(x + 2, y - 7, 1, 1);
         ctx.fillStyle = 'rgba(254, 240, 138, ' + beamAlpha + ')';
-        ctx.fillRect(x - 5, y - 9, 7, 3);
+        ctx.fillRect(x - 4, y - 8, 6, 3);
         ctx.fillStyle = car.speed < 5 ? '#ff2a2a' : '#dc2626';
-        ctx.fillRect(x + w - 3, y - 6, 2, 1);
+        ctx.fillRect(x + w - 2, y - 5, 1, 1);
 
         ctx.fillStyle = '#111827';
-        ctx.fillRect(x + w - 11, y - 7, 3, 4);
+        ctx.fillRect(x + w - 9, y - 6, 2, 3);
         ctx.fillStyle = pal.jacket;
-        ctx.fillRect(x + w - 12, y - 12, 5, 5);
+        ctx.fillRect(x + w - 9, y - 10, 3, 4);
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(x + w - 11, y - 9, 3, 1);
+        ctx.fillRect(x + w - 9, y - 8, 2, 1);
         ctx.fillStyle = pal.jacket;
-        ctx.fillRect(x + w - 14, y - 11, 3, 2);
+        ctx.fillRect(x + w - 11, y - 9, 2, 1);
         ctx.fillStyle = '#f3d1b0';
-        ctx.fillRect(x + w - 12, y - 15, 3, 3);
+        ctx.fillRect(x + w - 10, y - 12, 3, 2);
         ctx.fillStyle = pal.helmet;
-        ctx.fillRect(x + w - 12, y - 16, 4, 2);
+        ctx.fillRect(x + w - 10, y - 13, 3, 1);
         if (isMoped) {
           ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(x + w - 12, y - 15, 1, 2);
+          ctx.fillRect(x + w - 10, y - 12, 1, 1);
         }
 
         // Фирменный термокороб сзади (справа при движении влево)
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + w - 8, y - 13, 7, 7);
+        ctx.fillRect(x + w - 6, y - 11, 5, 5);
         ctx.fillStyle = pal.box;
-        ctx.fillRect(x + w - 7, y - 12, 5, 5);
+        ctx.fillRect(x + w - 5, y - 10, 3, 3);
         ctx.fillStyle = pal.boxHi;
-        ctx.fillRect(x + w - 7, y - 12, 5, 1);
+        ctx.fillRect(x + w - 5, y - 10, 3, 1);
         ctx.fillStyle = pal.boxLogo;
-        ctx.fillRect(x + w - 6, y - 10, 3, 2);
+        ctx.fillRect(x + w - 4, y - 9, 2, 1);
         if (pal.boxDot) {
           ctx.fillStyle = pal.boxDot;
-          ctx.fillRect(x + w - 6, y - 11, 1, 1);
+          ctx.fillRect(x + w - 5, y - 9, 1, 1);
         }
       }
       return;
@@ -4373,8 +4367,240 @@ _drawTransitStopSign(ctx, x, baseY) {
       return;
     }
 
-    // 3. СКОРАЯ ПОМОЩЬ И ТЁМНО-СИНИЙ МИКРОАВТОБУС СК РФ
-    if (pal.isAmbulance || pal.isSkVan) {
+    // 2в. ПОЖАРНАЯ МАШИНА МЧС (70x24 — массивный трёхосный КамАЗ с белой полосой, роллетами, лестницей и маячками)
+    if (pal.isFireTruck) {
+      // Рама и нижняя часть
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y - 12, w, 10);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 1, y - 12, w - 2, 9);
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(x + 1, y - 4, w - 2, 2);
+
+      // Высокая надстройка кузова и кабина (выше автобуса!)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y - 23, w, 12);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 1, y - 22, w - 2, 11);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x + 1, y - 22, w - 2, 1);
+
+      // Белая пожарная полоса вдоль всего борта
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x + 1, y - 11, w - 2, 2);
+
+      // Кабина спереди + лобовое и боковое окно
+      const cabW = 21;
+      const cabX = dir === 1 ? (x + w - cabW) : x;
+      const gapX = dir === 1 ? (cabX - 1) : (cabX + cabW);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(gapX, y - 23, 1, 19);
+      const frontWinX = dir === 1 ? (x + w - 11) : (x + 2);
+      const rearCabWinX = dir === 1 ? (x + w - 19) : (x + 13);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(frontWinX, y - 21, 9, 7);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(frontWinX + 1, y - 21, 3, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(rearCabWinX, y - 20, 6, 6);
+
+      // Два крупных серебристых отсека-роллеты в кузове
+      const boxStart = dir === 1 ? (x + 3) : (x + cabW + 4);
+      for (const off of [0, 21]) {
+        const rx = boxStart + off;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(rx, y - 20, 18, 13);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(rx + 1, y - 19, 16, 11);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(rx + 1, y - 17, 16, 1);
+        ctx.fillRect(rx + 1, y - 15, 16, 1);
+        ctx.fillRect(rx + 1, y - 13, 16, 1);
+        ctx.fillRect(rx + 1, y - 11, 16, 1);
+      }
+
+      // Серебристая выдвижная лестница на крыше кузова
+      const ladX = dir === 1 ? (x + 2) : (x + cabW + 1);
+      const ladW = w - cabW - 3;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(ladX, y - 25, ladW, 2);
+      ctx.fillStyle = '#f1f5f9';
+      for (let lx = ladX + 2; lx < ladX + ladW - 2; lx += 4) {
+        ctx.fillRect(lx, y - 25, 2, 1);
+      }
+
+      // Мигающие синие маячки МЧС на крыше кабины и сзади
+      const flash = Math.floor(this.time * 10) % 2 === 0;
+      const frontBeacX = dir === 1 ? (x + w - 14) : (x + 8);
+      const rearBeacX = dir === 1 ? (x + 2) : (x + w - 5);
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.36)';
+      ctx.fillRect(frontBeacX - 2, y - 27, 10, 4);
+      ctx.fillStyle = flash ? '#3b82f6' : '#1d4ed8';
+      ctx.fillRect(frontBeacX, y - 25, 2, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(frontBeacX + 2, y - 25, 2, 2);
+      ctx.fillStyle = flash ? '#1d4ed8' : '#60a5fa';
+      ctx.fillRect(frontBeacX + 4, y - 25, 2, 2);
+      ctx.fillStyle = flash ? '#60a5fa' : '#2563eb';
+      ctx.fillRect(rearBeacX, y - 25, 2, 2);
+    } else if (pal.bodyType === 'van') {
+      // 2г. ЦЕЛЬНОМЕТАЛЛИЧЕСКАЯ ГАЗЕЛЬ / ГОРОДСКОЙ ФУРГОН (54x20 — ощутимо выше и длиннее легковушки)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y - 11, w, 9);
+      ctx.fillStyle = pal.body;
+      ctx.fillRect(x + 1, y - 11, w - 2, 8);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(x + 1, y - 4, w - 2, 2);
+
+      const vanX = dir === 1 ? x : x + 7;
+      const vanW = w - 7;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(vanX, y - 19, vanW, 9);
+      ctx.fillStyle = pal.body;
+      ctx.fillRect(vanX + 1, y - 18, vanW - 2, 8);
+      ctx.fillStyle = pal.roof;
+      ctx.fillRect(vanX + 1, y - 18, vanW - 2, 1);
+
+      // Лобовое/боковое окно кабины
+      const winX = dir === 1 ? x + w - 17 : x + 8;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(winX, y - 17, 9, 6);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(winX + 1, y - 17, 3, 2);
+
+      // Контур сдвижной боковой двери и выштамповка фургона
+      const doorX = dir === 1 ? (x + 18) : (x + 21);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(doorX, y - 17, 1, 13);
+      ctx.fillRect(doorX + 14, y - 17, 1, 13);
+      ctx.fillRect(dir === 1 ? x + 2 : x + w - 18, y - 12, 15, 1);
+
+      if (pal.stripe) {
+        ctx.fillStyle = pal.stripe;
+        ctx.fillRect(x + 1, y - 9, w - 2, 2);
+      }
+    } else if (pal.bodyType === 'boxtruck' || pal.bodyType === 'tenttruck') {
+      // 2д. ПОРТЕР / ГРУЗОВАЯ ГАЗЕЛЬ (58x23) И КРУПНЫЙ ГОРОДСКОЙ ГРУЗОВИК-ФУРГОН (68x25)
+      const isTent = pal.bodyType === 'tenttruck';
+      const isHeavy = Boolean(pal.isHeavy) || w >= 64;
+      const cabW = isHeavy ? 20 : 18;
+      const cabTopOff = isHeavy ? 20 : 19;
+      const boxTopOff = isHeavy ? 25 : 23;
+      const boxW = w - cabW - 1;
+      const cabX = dir === 1 ? (x + w - cabW) : x;
+      const boxX = dir === 1 ? x : (x + cabW + 1);
+
+      // Тёмное шасси / рама под кузовом
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x + 1, y - 7, w - 2, 5);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x + 2, y - 6, w - 4, 2);
+
+      // Высокая грузовая кабина спереди (y - 19..20)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cabX, y - cabTopOff, cabW, cabTopOff - 3);
+      ctx.fillStyle = pal.cab;
+      ctx.fillRect(cabX + 1, y - cabTopOff + 1, cabW - 2, cabTopOff - 5);
+      ctx.fillStyle = pal.cabRoof;
+      ctx.fillRect(cabX + 1, y - cabTopOff + 1, cabW - 2, 1);
+      ctx.fillStyle = pal.cabDark;
+      ctx.fillRect(cabX + 1, y - 6, cabW - 2, 2);
+
+      const cabWinW = isHeavy ? 10 : 9;
+      const cabWinX = dir === 1 ? (cabX + cabW - cabWinW - 1) : (cabX + 1);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cabWinX, y - cabTopOff + 2, cabWinW, 6);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(cabWinX + 1, y - cabTopOff + 2, 3, 2);
+
+      // Высокий грузовой кузов: будка или тент (y - 23..25 — массивнее легковушек и вровень/выше автобуса!)
+      const boxH = boxTopOff - 5;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(boxX, y - boxTopOff, boxW, boxH);
+      ctx.fillStyle = pal.body;
+      ctx.fillRect(boxX + 1, y - boxTopOff + 1, boxW - 2, boxH - 2);
+      ctx.fillStyle = pal.roof;
+      ctx.fillRect(boxX + 1, y - boxTopOff + 1, boxW - 2, 1);
+
+      if (isTent) {
+        // Нижний металлический борт + вертикальные складки тента
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(boxX + 1, y - 10, boxW - 2, 4);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(boxX + 1, y - 10, boxW - 2, 1);
+        ctx.fillStyle = pal.dark;
+        for (let sx = boxX + 6; sx < boxX + boxW - 4; sx += 8) {
+          ctx.fillRect(sx, y - boxTopOff + 2, 1, boxTopOff - 12);
+        }
+      } else {
+        // Алюминиевая окантовка и рёбра жёсткости белой изотермической будки
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(boxX + 1, y - boxTopOff + 1, boxW - 2, 1);
+        ctx.fillRect(boxX + 1, y - 7, boxW - 2, 1);
+        ctx.fillStyle = '#e2e8f0';
+        for (let sx = boxX + 9; sx < boxX + boxW - 4; sx += 10) {
+          ctx.fillRect(sx, y - boxTopOff + 2, 1, boxTopOff - 9);
+        }
+        if (pal.stripe) {
+          ctx.fillStyle = pal.stripe;
+          ctx.fillRect(boxX + 2, y - Math.round(boxTopOff * 0.62), boxW - 4, 2);
+        }
+      }
+    } else if (pal.isAmbulance) {
+      // 3а. СКОРАЯ ПОМОЩЬ (54x20 — на базе высокой ГАЗели, вровень с обычными фургонами)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y - 11, w, 9);
+      ctx.fillStyle = pal.body;
+      ctx.fillRect(x + 1, y - 11, w - 2, 8);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(x + 1, y - 4, w - 2, 2);
+
+      const vanX = dir === 1 ? x : x + 7;
+      const vanW = w - 7;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(vanX, y - 19, vanW, 9);
+      ctx.fillStyle = pal.body;
+      ctx.fillRect(vanX + 1, y - 18, vanW - 2, 8);
+      ctx.fillStyle = pal.roof;
+      ctx.fillRect(vanX + 1, y - 18, vanW - 2, 1);
+
+      // Кабина водителя
+      const winX = dir === 1 ? x + w - 17 : x + 8;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(winX, y - 17, 9, 6);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(winX + 1, y - 17, 3, 2);
+
+      // Матовое медицинское окно салона
+      const medWinX = dir === 1 ? x + 23 : x + 21;
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillRect(medWinX, y - 17, 10, 5);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(medWinX + 1, y - 16, 8, 3);
+
+      // Красная полоса и крупный красный крест скорой
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 1, y - 8, w - 2, 2);
+      const crossX = dir === 1 ? x + 12 : x + 41;
+      ctx.fillRect(crossX - 1, y - 17, 2, 8);
+      ctx.fillRect(crossX - 4, y - 14, 8, 2);
+
+      // Проблесковые маячки на высокой крыше (спереди и сзади)
+      const beaconX = dir === 1 ? x + 36 : x + 11;
+      const rearBeacX = dir === 1 ? x + 3 : x + w - 5;
+      const flash = Math.floor(this.time * 9) % 2 === 0;
+      ctx.fillStyle = flash ? 'rgba(59, 130, 246, 0.34)' : 'rgba(239, 68, 68, 0.30)';
+      ctx.fillRect(beaconX - 2, y - 23, 11, 5);
+      ctx.fillStyle = flash ? '#2563eb' : '#ef4444';
+      ctx.fillRect(beaconX, y - 21, 3, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(beaconX + 3, y - 21, 1, 2);
+      ctx.fillStyle = flash ? '#93c5fd' : '#2563eb';
+      ctx.fillRect(beaconX + 4, y - 21, 3, 2);
+      ctx.fillStyle = flash ? '#60a5fa' : '#2563eb';
+      ctx.fillRect(rearBeacX, y - 21, 2, 2);
+    } else if (pal.isSkVan) {
+      // 3б. ТЁМНО-СИНИЙ МИКРОАВТОБУС СК РФ
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(x, y - 10, w, 8);
       ctx.fillStyle = pal.body;
@@ -4397,59 +4623,36 @@ _drawTransitStopSign(ctx, x, baseY) {
       ctx.fillStyle = '#bae6fd';
       ctx.fillRect(winX + 1, y - 14, 3, 2);
 
-      if (pal.isSkVan) {
-        const sideWinX = dir === 1 ? x + 6 : x + 17;
-        ctx.fillStyle = '#090d16';
-        ctx.fillRect(sideWinX, y - 14, 22, 4);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(sideWinX + 2, y - 13, 6, 2);
+      const sideWinX = dir === 1 ? x + 6 : x + 17;
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(sideWinX, y - 14, 22, 4);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(sideWinX + 2, y - 13, 6, 2);
 
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(x + 1, y - 7, w - 2, 2);
-        ctx.fillRect(dir === 1 ? x + w - 4 : x + 2, y - 10, 2, 2);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 1, y - 7, w - 2, 2);
+      ctx.fillRect(dir === 1 ? x + w - 4 : x + 2, y - 10, 2, 2);
 
-        ctx.fillStyle = '#f8fafc';
-        for (let tx = x + 7; tx < x + w - 8; tx += 3) {
-          ctx.fillRect(tx, y - 7, 2, 1);
-        }
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(dir === 1 ? x + 31 : x + 12, y - 8, 2, 3);
-
-        const frontBarX = dir === 1 ? x + 30 : x + 9;
-        const rearBeacX = dir === 1 ? x + 3  : x + w - 6;
-        const flash = Math.floor(this.time * 10) % 2 === 0;
-        ctx.fillStyle = 'rgba(59, 130, 246, 0.34)';
-        ctx.fillRect(frontBarX - 2, y - 19, 9, 4);
-        ctx.fillStyle = flash ? '#3b82f6' : '#1d4ed8';
-        ctx.fillRect(frontBarX, y - 18, 2, 2);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(frontBarX + 2, y - 18, 1, 2);
-        ctx.fillStyle = flash ? '#1d4ed8' : '#60a5fa';
-        ctx.fillRect(frontBarX + 3, y - 18, 2, 2);
-        ctx.fillStyle = flash ? '#60a5fa' : '#2563eb';
-        ctx.fillRect(rearBeacX, y - 18, 2, 2);
-      } else {
-        const medWinX = dir === 1 ? x + 18 : x + 19;
-        ctx.fillStyle = '#93c5fd';
-        ctx.fillRect(medWinX, y - 14, 7, 4);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(medWinX + 1, y - 13, 5, 2);
-
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(x + 1, y - 7, w - 2, 2);
-        const crossX = dir === 1 ? x + 11 : x + 33;
-        ctx.fillRect(crossX - 1, y - 14, 2, 6);
-        ctx.fillRect(crossX - 3, y - 12, 6, 2);
-
-        const beaconX = dir === 1 ? x + 31 : x + 8;
-        const flash = Math.floor(this.time * 9) % 2 === 0;
-        ctx.fillStyle = flash ? 'rgba(59, 130, 246, 0.34)' : 'rgba(239, 68, 68, 0.3)';
-        ctx.fillRect(beaconX - 2, y - 20, 9, 5);
-        ctx.fillStyle = flash ? '#2563eb' : '#ef4444';
-        ctx.fillRect(beaconX, y - 18, 2, 2);
-        ctx.fillStyle = flash ? '#93c5fd' : '#2563eb';
-        ctx.fillRect(beaconX + 2, y - 18, 3, 2);
+      ctx.fillStyle = '#f8fafc';
+      for (let tx = x + 7; tx < x + w - 8; tx += 3) {
+        ctx.fillRect(tx, y - 7, 2, 1);
       }
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(dir === 1 ? x + 31 : x + 12, y - 8, 2, 3);
+
+      const frontBarX = dir === 1 ? x + 30 : x + 9;
+      const rearBeacX = dir === 1 ? x + 3  : x + w - 6;
+      const flash = Math.floor(this.time * 10) % 2 === 0;
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.34)';
+      ctx.fillRect(frontBarX - 2, y - 19, 9, 4);
+      ctx.fillStyle = flash ? '#3b82f6' : '#1d4ed8';
+      ctx.fillRect(frontBarX, y - 18, 2, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(frontBarX + 2, y - 18, 1, 2);
+      ctx.fillStyle = flash ? '#1d4ed8' : '#60a5fa';
+      ctx.fillRect(frontBarX + 3, y - 18, 2, 2);
+      ctx.fillStyle = flash ? '#60a5fa' : '#2563eb';
+      ctx.fillRect(rearBeacX, y - 18, 2, 2);
     } else {
       // 4. РАЗНЫЕ КУЗОВА ЛЕГКОВЫХ АВТО (седан, хэтчбек, универсал, кроссовер SUV, купе и СК РФ)
       const bt = pal.bodyType || 'sedan';
@@ -4573,11 +4776,17 @@ _drawTransitStopSign(ctx, x, baseY) {
       ctx.fillRect(x + w - 2, y - 8, 2, 2);
     }
 
-    for (const wx of [x + 6, x + w - 13]) {
+    const isHeavyWheel = pal.isFireTruck || pal.bodyType === 'boxtruck' || pal.bodyType === 'tenttruck';
+    const wheelXs = pal.isFireTruck
+      ? (dir === 1 ? [x + 8, x + 19, x + w - 15] : [x + 7, x + w - 27, x + w - 16])
+      : (isHeavyWheel
+        ? (dir === 1 ? [x + 9, x + w - 15] : [x + 7, x + w - 17])
+        : [x + 6, x + w - 13]);
+    for (const wx of wheelXs) {
       ctx.fillStyle = '#090d16';
-      ctx.fillRect(wx, y - 5, 7, 6);
+      ctx.fillRect(wx, isHeavyWheel ? y - 6 : y - 5, isHeavyWheel ? 8 : 7, isHeavyWheel ? 7 : 6);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(wx + 2, y - 3, 3, 2);
+      ctx.fillRect(wx + 2, isHeavyWheel ? y - 4 : y - 3, isHeavyWheel ? 4 : 3, isHeavyWheel ? 3 : 2);
     }
   }
 

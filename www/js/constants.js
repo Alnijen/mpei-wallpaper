@@ -21,7 +21,8 @@ const ASPECT_MODES = [
   { id: '21x9',   w: 1056, h: 448, isMobile: false, label: 'ЭКРАН: 21:9' },
   { id: '4x3',    w: 640,  h: 480, isMobile: false, label: 'ЭКРАН: 4:3' },
   { id: '9x19_5', w: 306,  h: 663, isMobile: true,  label: 'ЭКРАН: 9:19.5 ТЕЛ' },
-  { id: '9x20',   w: 306,  h: 680, isMobile: true,  label: 'ЭКРАН: 9:20 ТЕЛ' }
+  { id: '9x20',   w: 306,  h: 680, isMobile: true,  label: 'ЭКРАН: 9:20 ТЕЛ' },
+  { id: '5x4',    w: 640,  h: 512, isMobile: false, label: 'ЭКРАН: 5:4' }
 ];
 const SETTINGS_KEY = 'mpei_wallpaper_pc_16x9_prefs_v5';
 

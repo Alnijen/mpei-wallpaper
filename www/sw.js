@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mpei-app-cache-v48';
+const CACHE_NAME = 'mpei-app-cache-v52';
 const ASSETS = [
   './',
   './index.html',

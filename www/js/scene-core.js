@@ -26,7 +26,8 @@ class MpeiDesktopWallpaper {
     this.settingsTabPanels = Array.from(document.querySelectorAll('[data-tab-panel]'));
     this.activeSettingsTab = 'weather';
 
-    this.syncModeBtns = Array.from(document.querySelectorAll('[data-sync-mode]'));
+    this.locationBar = document.getElementById('locationBar');
+    this.locModeBtns = Array.from(document.querySelectorAll('[data-loc-mode]'));
     this.syncModeLabel = document.getElementById('syncModeLabel');
     this.customCoordsRow = document.getElementById('customCoordsRow');
     this.coordPresetBtns = Array.from(document.querySelectorAll('[data-coord]'));
@@ -58,6 +59,8 @@ class MpeiDesktopWallpaper {
     this.aspectBtns = Array.from(document.querySelectorAll('[data-aspect]'));
     this.zoomRange = document.getElementById('zoomRange');
     this.zoomInput = document.getElementById('zoomInput');
+    this.uiScaleRange = document.getElementById('uiScaleRange');
+    this.uiScaleInput = document.getElementById('uiScaleInput');
     this.bottomOffsetRange = document.getElementById('bottomOffsetRange');
     this.bottomOffsetInput = document.getElementById('bottomOffsetInput');
     this.dimRange = document.getElementById('dimRange');
@@ -70,6 +73,7 @@ class MpeiDesktopWallpaper {
     this.aspectIdx = 0; // 0 = 16:9, 1 = 16:10, 2 = 21:9, ...
     this.autoAspect = true;
     this.cameraZoom = 100; // Масштаб камеры в % (75..140) внутри выбранного разрешения
+    this.uiScalePct = 100; // Масштаб интерфейса (меню настроек) в % (75..160)
     this.bottomOffsetPct = 0; // Отступ снизу в % (0.0..10.0) под панель задач Windows / док
     this.bgDimPct = 0; // Затемнение фона в % (0..80) для читаемости ярлыков рабочего стола
     this.settingsOpenedAt = 0; // Защита от случайного закрытия/нажатия в меню на телефонах при тапе на часы
@@ -82,12 +86,17 @@ class MpeiDesktopWallpaper {
 
     this.seasonIdx = 2; // Зима по умолчанию
     this.isNight = false;
-    this.timeMode = 'manual'; // 'manual' | 'auto' | 'realistic_mpei' | 'realistic_custom'
+    this.locationMode = 'mpei'; // 'mpei' | 'custom'
+    this.seasonAuto = true;
+    this.dayTimeAuto = true;
+    this.weatherAuto = true;
+    this.timeMode = 'realistic_mpei'; // Совместимость со старым полем ('manual' | 'auto' | 'realistic_mpei' | 'realistic_custom')
     this.realClockCheckTimer = 0;
     this.weatherType = 'clear'; // 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' | 'blizzard' | 'storm'
     this.customLat = MPEI_COORDS.lat;
     this.customLon = MPEI_COORDS.lon;
     this.realTempC = null;
+    this.realWeatherType = null;
     this.realCloudCover = null;
     this.realIsDay = null;
     this.realUtcOffsetSec = null;
@@ -176,9 +185,56 @@ class MpeiDesktopWallpaper {
   _initWallpaperAudio() {
     this.audio = new MegaDriveFMAudio();
     this.wpMusicActive = false;
+    this.musicSource = 'fm'; // 'fm' | 'custom'
+    this.customTracks = [];  // [{ name, url, isBlob }]
+    this.customTrackIndex = 0;
+    this.customPlaying = false;
+    this.customPaused = false;
+    this.customPlaylistOpen = false;
+    this.customAudio = typeof Audio !== 'undefined' ? new Audio() : null;
+    if (this.customAudio) {
+      this.customAudio.preload = 'metadata';
+      this.customAudio.addEventListener('ended', () => {
+        if (!this.customPlaying || this.customTracks.length === 0) return;
+        const mode = this.audio ? this.audio.playMode : 'one';
+        if (mode === 'one') {
+          this.customAudio.currentTime = 0;
+          this.customAudio.play().catch(() => {});
+        } else if (mode === 'shuffle' && this.customTracks.length > 1) {
+          let nextIdx = this.customTrackIndex;
+          while (nextIdx === this.customTrackIndex) {
+            nextIdx = Math.floor(Math.random() * this.customTracks.length);
+          }
+          this.playCustomTrack(nextIdx);
+        } else {
+          const nextIdx = (this.customTrackIndex + 1) % this.customTracks.length;
+          this.playCustomTrack(nextIdx);
+        }
+      });
+    }
+
+    this.musicSrcBtns = Array.from(document.querySelectorAll('[data-music-src]'));
+    this.fmTrackGrid = document.getElementById('fmTrackGrid');
+    this.customPlaylistBox = document.getElementById('customPlaylistBox');
+    this.pickMusicFolderBtn = document.getElementById('pickMusicFolderBtn');
+    this.pickMusicFilesBtn = document.getElementById('pickMusicFilesBtn');
+    this.togglePlaylistBtn = document.getElementById('togglePlaylistBtn');
+    this.customFolderInput = document.getElementById('customFolderInput');
+    this.customFilesInput = document.getElementById('customFilesInput');
+    this.customPlaylistHint = document.getElementById('customPlaylistHint');
+    this.customPlaylistDrawer = document.getElementById('customPlaylistDrawer');
 
     this.unifiedMusicLabel = document.getElementById('unifiedMusicLabel');
+    this.musicModeBtn = document.getElementById('musicModeBtn');
+    this.musicPrevBtn = document.getElementById('musicPrevBtn');
+    this.musicPlayPauseBtn = document.getElementById('musicPlayPauseBtn');
+    this.musicNextBtn = document.getElementById('musicNextBtn');
     this.musicOffChip = document.getElementById('musicOffChip');
+    this.musicProgressTrack = document.getElementById('musicProgressTrack');
+    this.musicProgressFill = document.getElementById('musicProgressFill');
+    this.musicSeekRange = document.getElementById('musicSeekRange');
+    this.musicTimeLabel = document.getElementById('musicTimeLabel');
+    this._isSeekingMusic = false;
     this.unifiedMusicBtns = Array.from(document.querySelectorAll('[data-umusic]'));
     this.musicVolRange = document.getElementById('musicVolRange');
     this.musicVolInput = document.getElementById('musicVolInput');
@@ -196,6 +252,9 @@ class MpeiDesktopWallpaper {
         if (Number.isInteger(p.trackIndex) && p.trackIndex >= 0 && p.trackIndex < TRACK_TITLES.length) {
           this.audio.trackIndex = p.trackIndex;
         }
+        if (p.playMode === 'one' || p.playMode === 'all' || p.playMode === 'shuffle') {
+          this.audio.setPlayMode(p.playMode);
+        }
         if (Number.isFinite(p.musicVolume)) this.audio.setMusicVolume(p.musicVolume);
         if (Number.isFinite(p.sfxVolume)) this.audio.setSfxVolume(p.sfxVolume);
         if (typeof p.sfxEnabled === 'boolean') this.audio.setSfxEnabled(p.sfxEnabled);
@@ -203,10 +262,15 @@ class MpeiDesktopWallpaper {
       }
     } catch (e) {}
 
+    if (this.customAudio) {
+      this.customAudio.volume = Math.max(0, Math.min(1, this.audio.musicVolume ?? 1));
+    }
+
     this._saveAudioPrefs = () => {
       try {
         localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
           trackIndex: this.audio.trackIndex,
+          playMode: this.audio.playMode,
           musicActive: this.wpMusicActive,
           musicVolume: this.audio.musicVolume,
           sfxVolume: this.audio.sfxVolume,
@@ -215,13 +279,129 @@ class MpeiDesktopWallpaper {
       } catch (e) {}
     };
 
+    const PLAY_MODE_LABELS = { one: 'ПОВТОР ТРЕКА', all: 'ПО ПОРЯДКУ', shuffle: 'СЛУЧАЙНО' };
+    const formatMusicTime = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const total = Math.floor(sec);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    };
+    this._formatMusicTime = formatMusicTime;
+
+    this._updateMusicSeekDisplay = (force = false) => {
+      if (!this.musicSeekRange && !this.musicTimeLabel) return;
+      if (this._isSeekingMusic && !force) return;
+      if (this.musicSource === 'custom') {
+        const dur = (this.customAudio && Number.isFinite(this.customAudio.duration) && this.customAudio.duration > 0)
+          ? this.customAudio.duration
+          : 0;
+        const cur = (this.customPlaying && this.customAudio && Number.isFinite(this.customAudio.currentTime))
+          ? Math.max(0, Math.min(dur || this.customAudio.currentTime, this.customAudio.currentTime))
+          : 0;
+        const val = dur > 0 ? Math.round((cur / dur) * 1000) : 0;
+        if (this.musicSeekRange) this.musicSeekRange.value = String(val);
+        if (this.musicTimeLabel) this.musicTimeLabel.textContent = `${formatMusicTime(cur)} / ${formatMusicTime(dur)}`;
+      } else {
+        const info = this.audio && typeof this.audio.getTrackTimeInfo === 'function'
+          ? this.audio.getTrackTimeInfo()
+          : { current: 0, duration: 0, ratio: 0 };
+        const fmOn = this.wpMusicActive && this.audio && this.audio.musicEnabled;
+        const cur = fmOn ? info.current : 0;
+        const val = fmOn ? Math.round(info.ratio * 1000) : 0;
+        if (this.musicSeekRange) this.musicSeekRange.value = String(val);
+        if (this.musicTimeLabel) this.musicTimeLabel.textContent = `${formatMusicTime(cur)} / ${formatMusicTime(info.duration)}`;
+      }
+    };
+
+    if (this.customAudio) {
+      this.customAudio.addEventListener('loadedmetadata', () => {
+        if (this._updateMusicSeekDisplay) this._updateMusicSeekDisplay(true);
+      });
+    }
+
+    this._renderCustomPlaylistDrawer = () => {
+      if (!this.customPlaylistDrawer) return;
+      this.customPlaylistDrawer.textContent = '';
+      if (this.customTracks.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'custom-playlist-hint';
+        empty.style.padding = '4px 5px';
+        empty.textContent = 'Список пуст. Выбери папку или аудиофайлы.';
+        this.customPlaylistDrawer.appendChild(empty);
+        return;
+      }
+      this.customTracks.forEach((tr, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'custom-track-item' + (this.customPlaying && idx === this.customTrackIndex ? ' is-active' : '');
+        const span = document.createElement('span');
+        span.className = 'custom-track-name';
+        span.textContent = `${idx + 1}. ${tr.name}`;
+        btn.appendChild(span);
+        btn.addEventListener('click', () => {
+          this.setMusicSource('custom');
+          this.playCustomTrack(idx);
+        });
+        this.customPlaylistDrawer.appendChild(btn);
+      });
+    };
+
     this._syncMusicUI = () => {
-      const musicOn = this.wpMusicActive && this.audio.musicEnabled;
+      const isCustom = this.musicSource === 'custom';
+      const fmOn = !isCustom && this.wpMusicActive && this.audio.musicEnabled;
+      const customOn = isCustom && this.customPlaying && this.customTracks.length > 0;
+      const activeOn = isCustom ? customOn : fmOn;
+      const isPaused = isCustom ? (customOn && this.customPaused) : (fmOn && this.audio.isPaused);
+
+      this.musicSrcBtns.forEach((b) => {
+        b.classList.toggle('is-active', b.getAttribute('data-music-src') === this.musicSource);
+      });
+      if (this.fmTrackGrid) this.fmTrackGrid.style.display = isCustom ? 'none' : 'grid';
+      if (this.customPlaylistBox) this.customPlaylistBox.style.display = isCustom ? 'flex' : 'none';
+
       if (this.unifiedMusicLabel) {
-        this.unifiedMusicLabel.textContent = musicOn ? TRACK_TITLES[this.audio.trackIndex] : 'МУЗЫКА: ВЫКЛ';
+        if (isCustom) {
+          if (this.customTracks.length === 0) {
+            this.unifiedMusicLabel.textContent = 'СВОЙ ПЛЕЙЛИСТ: ПУСТО';
+          } else if (!customOn) {
+            this.unifiedMusicLabel.textContent = 'СВОЙ ПЛЕЙЛИСТ: СТОП';
+          } else {
+            const tr = this.customTracks[this.customTrackIndex];
+            this.unifiedMusicLabel.textContent = `${this.customTrackIndex + 1}/${this.customTracks.length}: ${tr ? tr.name : ''}` + (isPaused ? ' (ПАУЗА)' : '');
+          }
+        } else if (!fmOn) {
+          this.unifiedMusicLabel.textContent = 'МУЗЫКА: ВЫКЛ';
+        } else {
+          this.unifiedMusicLabel.textContent = TRACK_TITLES[this.audio.trackIndex] + (isPaused ? ' (ПАУЗА)' : '');
+        }
+      }
+      if (this.musicModeBtn) {
+        this.musicModeBtn.textContent = PLAY_MODE_LABELS[this.audio.playMode] || 'ПОВТОР ТРЕКА';
+        this.musicModeBtn.classList.toggle('is-active', this.audio.playMode === 'one' || this.audio.playMode === 'shuffle');
+      }
+      if (this.musicPlayPauseBtn) {
+        this.musicPlayPauseBtn.textContent = (activeOn && !isPaused) ? '⏸ ПАУЗА' : '▶ ИГРАТЬ';
+        this.musicPlayPauseBtn.classList.toggle('is-active', activeOn && !isPaused);
       }
       if (this.musicOffChip) {
-        this.musicOffChip.classList.toggle('is-active', !musicOn);
+        this.musicOffChip.classList.toggle('is-active', !activeOn);
+      }
+      if (this._updateMusicSeekDisplay) {
+        this._updateMusicSeekDisplay(true);
+      }
+      if (this.togglePlaylistBtn) {
+        this.togglePlaylistBtn.textContent = `СПИСОК (${this.customTracks.length})`;
+        this.togglePlaylistBtn.classList.toggle('is-active', this.customPlaylistOpen);
+      }
+      if (this.customPlaylistDrawer) {
+        this.customPlaylistDrawer.style.display = this.customPlaylistOpen ? 'block' : 'none';
+      }
+      if (this.customPlaylistHint) {
+        this.customPlaylistHint.style.display = this.customTracks.length === 0 ? 'block' : 'none';
+      }
+      if (this.customPlaylistOpen) {
+        this._renderCustomPlaylistDrawer();
       }
       if (this.sfxStateLabel) {
         this.sfxStateLabel.textContent = this.audio.sfxEnabled ? 'ВКЛ' : 'ВЫКЛ';
@@ -237,9 +417,185 @@ class MpeiDesktopWallpaper {
       if (this.musicVolInput) this.musicVolInput.value = volPct;
       this.unifiedMusicBtns.forEach((b) => {
         const idx = parseInt(b.getAttribute('data-umusic'), 10);
-        b.classList.toggle('is-active', musicOn && idx === this.audio.trackIndex);
+        b.classList.toggle('is-active', fmOn && idx === this.audio.trackIndex);
       });
     };
+
+    this.audio.onTrackAutoChange = () => {
+      if (this._syncMusicUI) this._syncMusicUI();
+      if (this._saveAudioPrefs) this._saveAudioPrefs();
+    };
+
+    this.musicSrcBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.setMusicSource(btn.getAttribute('data-music-src') === 'custom' ? 'custom' : 'fm');
+      });
+    });
+
+    if (this.pickMusicFolderBtn && this.customFolderInput) {
+      this.pickMusicFolderBtn.addEventListener('click', () => {
+        this.customFolderInput.value = '';
+        this.customFolderInput.click();
+      });
+      this.customFolderInput.addEventListener('change', () => {
+        this._loadCustomFileList(this.customFolderInput.files);
+      });
+    }
+
+    if (this.pickMusicFilesBtn && this.customFilesInput) {
+      this.pickMusicFilesBtn.addEventListener('click', () => {
+        this.customFilesInput.value = '';
+        this.customFilesInput.click();
+      });
+      this.customFilesInput.addEventListener('change', () => {
+        this._loadCustomFileList(this.customFilesInput.files);
+      });
+    }
+
+    if (this.togglePlaylistBtn) {
+      this.togglePlaylistBtn.addEventListener('click', () => {
+        this.customPlaylistOpen = !this.customPlaylistOpen;
+        this._syncMusicUI();
+      });
+    }
+
+    if (this.musicSeekRange) {
+      const applySeekFromSlider = (commitAudio) => {
+        const ratio = Math.max(0, Math.min(1, Number(this.musicSeekRange.value) / 1000));
+        if (this.musicSource === 'custom') {
+          if (this.customTracks.length === 0 || !this.customAudio) return;
+          if (!this.customPlaying) {
+            this.playCustomTrack(this.customTrackIndex);
+          }
+          const dur = (Number.isFinite(this.customAudio.duration) && this.customAudio.duration > 0)
+            ? this.customAudio.duration
+            : 0;
+          if (dur > 0) {
+            const targetSec = ratio * dur;
+            if (this.musicTimeLabel) {
+              this.musicTimeLabel.textContent = `${this._formatMusicTime(targetSec)} / ${this._formatMusicTime(dur)}`;
+            }
+            if (commitAudio) {
+              try {
+                this.customAudio.currentTime = Math.min(dur - 0.05, Math.max(0, targetSec));
+              } catch (e) {}
+            }
+          }
+        } else if (this.audio) {
+          if (!this.wpMusicActive || !this.audio.musicEnabled) {
+            this.setMusicTrack(this.audio.trackIndex);
+          }
+          if (typeof this.audio.seekTrackProgress === 'function') {
+            this.audio.seekTrackProgress(ratio);
+          }
+          const info = typeof this.audio.getTrackTimeInfo === 'function'
+            ? this.audio.getTrackTimeInfo()
+            : { current: 0, duration: 0 };
+          if (this.musicTimeLabel) {
+            this.musicTimeLabel.textContent = `${this._formatMusicTime(info.current)} / ${this._formatMusicTime(info.duration)}`;
+          }
+        }
+      };
+
+      this.musicSeekRange.addEventListener('pointerdown', () => { this._isSeekingMusic = true; });
+      this.musicSeekRange.addEventListener('mousedown', () => { this._isSeekingMusic = true; });
+      this.musicSeekRange.addEventListener('touchstart', () => { this._isSeekingMusic = true; }, { passive: true });
+      const endSeek = () => {
+        if (!this._isSeekingMusic) return;
+        this._isSeekingMusic = false;
+        applySeekFromSlider(true);
+      };
+      window.addEventListener('pointerup', endSeek);
+      window.addEventListener('mouseup', endSeek);
+      window.addEventListener('touchend', endSeek);
+      window.addEventListener('pointercancel', endSeek);
+      this.musicSeekRange.addEventListener('input', () => {
+        applySeekFromSlider(true);
+      });
+      this.musicSeekRange.addEventListener('change', () => {
+        this._isSeekingMusic = false;
+        applySeekFromSlider(true);
+      });
+    }
+
+    if (this.musicModeBtn) {
+      this.musicModeBtn.addEventListener('click', () => {
+        const order = ['one', 'all', 'shuffle'];
+        const next = order[(order.indexOf(this.audio.playMode) + 1) % order.length];
+        this.audio.setPlayMode(next);
+        this._syncMusicUI();
+        this._saveAudioPrefs();
+      });
+    }
+
+    if (this.musicPrevBtn) {
+      this.musicPrevBtn.addEventListener('click', () => {
+        if (this.musicSource === 'custom') {
+          if (this.customTracks.length === 0) return;
+          const prevIdx = (this.customTrackIndex - 1 + this.customTracks.length) % this.customTracks.length;
+          this.playCustomTrack(prevIdx);
+        } else {
+          const prevIdx = (this.audio.trackIndex - 1 + TRACK_TITLES.length) % TRACK_TITLES.length;
+          this.setMusicTrack(prevIdx);
+        }
+      });
+    }
+
+    if (this.musicNextBtn) {
+      this.musicNextBtn.addEventListener('click', () => {
+        if (this.musicSource === 'custom') {
+          if (this.customTracks.length === 0) return;
+          let nextIdx;
+          if (this.audio.playMode === 'shuffle' && this.customTracks.length > 1) {
+            nextIdx = this.customTrackIndex;
+            while (nextIdx === this.customTrackIndex) {
+              nextIdx = Math.floor(Math.random() * this.customTracks.length);
+            }
+          } else {
+            nextIdx = (this.customTrackIndex + 1) % this.customTracks.length;
+          }
+          this.playCustomTrack(nextIdx);
+        } else {
+          let nextIdx;
+          if (this.audio.playMode === 'shuffle' && TRACK_TITLES.length > 1) {
+            nextIdx = this.audio.trackIndex;
+            while (nextIdx === this.audio.trackIndex) {
+              nextIdx = Math.floor(Math.random() * TRACK_TITLES.length);
+            }
+          } else {
+            nextIdx = (this.audio.trackIndex + 1) % TRACK_TITLES.length;
+          }
+          this.setMusicTrack(nextIdx);
+        }
+      });
+    }
+
+    if (this.musicPlayPauseBtn) {
+      this.musicPlayPauseBtn.addEventListener('click', () => {
+        if (this.musicSource === 'custom') {
+          if (this.customTracks.length === 0) return;
+          if (!this.customPlaying) {
+            this.playCustomTrack(this.customTrackIndex);
+          } else if (this.customPaused) {
+            this.customPaused = false;
+            if (this.customAudio) this.customAudio.play().catch(() => {});
+            this._syncMusicUI();
+          } else {
+            this.customPaused = true;
+            if (this.customAudio) this.customAudio.pause();
+            this._syncMusicUI();
+          }
+          return;
+        }
+        const musicOn = this.wpMusicActive && this.audio.musicEnabled;
+        if (!musicOn) {
+          this.setMusicTrack(this.audio.trackIndex);
+        } else {
+          this.audio.setPaused(!this.audio.isPaused);
+          this._syncMusicUI();
+        }
+      });
+    }
 
     if (this.sfxToggleBtn) {
       this.sfxToggleBtn.addEventListener('click', () => {
@@ -257,13 +613,18 @@ class MpeiDesktopWallpaper {
 
     if (this.musicOffChip) {
       this.musicOffChip.addEventListener('click', () => {
-        this.setMusicTrack(-1);
+        if (this.musicSource === 'custom') {
+          this.stopCustomMusic();
+        } else {
+          this.setMusicTrack(-1);
+        }
       });
     }
 
     this.unifiedMusicBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.getAttribute('data-umusic'), 10) || 0;
+        this.setMusicSource('fm');
         this.setMusicTrack(idx);
       });
     });
@@ -284,12 +645,125 @@ class MpeiDesktopWallpaper {
     this._syncMusicUI();
   }
 
+  _extractTrackTitle(rawPath) {
+    let base = String(rawPath || '').replace(/\\/g, '/').split('/').pop() || 'Трек';
+    try { base = decodeURIComponent(base); } catch (e) {}
+    return base.replace(/\.[^.]+$/, '') || base;
+  }
+
+  _isAudioFileName(name) {
+    return /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(String(name || ''));
+  }
+
+  _clearCustomBlobUrls() {
+    for (const tr of this.customTracks) {
+      if (tr && tr.isBlob && tr.url) {
+        try { URL.revokeObjectURL(tr.url); } catch (e) {}
+      }
+    }
+  }
+
+  _loadCustomFileList(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).filter(f => (f.type && f.type.startsWith('audio/')) || this._isAudioFileName(f.name));
+    if (files.length === 0) return;
+    files.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true, sensitivity: 'base' }));
+    this.stopCustomMusic();
+    this._clearCustomBlobUrls();
+    this.customTracks = files.map(f => ({
+      name: this._extractTrackTitle(f.name),
+      url: URL.createObjectURL(f),
+      isBlob: true
+    }));
+    this.customTrackIndex = 0;
+    this.musicSource = 'custom';
+    this.customPlaylistOpen = true;
+    this.playCustomTrack(0);
+  }
+
+  setWeCustomMusicUrls(urls) {
+    const audioUrls = (urls || []).filter(u => this._isAudioFileName(u));
+    audioUrls.sort((a, b) => this._extractTrackTitle(a).localeCompare(this._extractTrackTitle(b), 'ru', { numeric: true, sensitivity: 'base' }));
+    const prevUrl = (this.customTracks[this.customTrackIndex] && this.customTracks[this.customTrackIndex].url) || '';
+    this._clearCustomBlobUrls();
+    this.customTracks = audioUrls.map(u => ({
+      name: this._extractTrackTitle(u),
+      url: u,
+      isBlob: false
+    }));
+    if (this.customTracks.length === 0) {
+      this.stopCustomMusic();
+    } else {
+      const sameIdx = this.customTracks.findIndex(t => t.url === prevUrl);
+      this.customTrackIndex = sameIdx >= 0 ? sameIdx : 0;
+    }
+    if (this._syncMusicUI) this._syncMusicUI();
+  }
+
+  setMusicSource(src) {
+    const next = src === 'custom' ? 'custom' : 'fm';
+    if (this.musicSource === next) return;
+    this.musicSource = next;
+    if (next === 'custom') {
+      if (this.wpMusicActive) {
+        this.wpMusicActive = false;
+        this.audio.stopMusic();
+        if (this._saveAudioPrefs) this._saveAudioPrefs();
+      }
+    } else {
+      this.stopCustomMusic();
+    }
+    if (this._syncMusicUI) this._syncMusicUI();
+  }
+
+  playCustomTrack(idx) {
+    if (!this.customAudio || this.customTracks.length === 0) return;
+    // Останавливаем FM-синт, чтобы не накладывались 2 источника
+    if (this.wpMusicActive) {
+      this.wpMusicActive = false;
+      this.audio.stopMusic();
+      if (this._saveAudioPrefs) this._saveAudioPrefs();
+    }
+    const clamped = ((Math.round(idx) % this.customTracks.length) + this.customTracks.length) % this.customTracks.length;
+    this.customTrackIndex = clamped;
+    this.customPlaying = true;
+    this.customPaused = false;
+    this.customAudio.src = this.customTracks[clamped].url;
+    this.customAudio.volume = Math.max(0, Math.min(1, this.audio ? (this.audio.musicVolume ?? 1) : 1));
+    this.customAudio.play().catch(() => {});
+    if (this._syncMusicUI) this._syncMusicUI();
+  }
+
+  stopCustomMusic() {
+    this.customPlaying = false;
+    this.customPaused = false;
+    if (this.customAudio) {
+      try {
+        this.customAudio.pause();
+        this.customAudio.currentTime = 0;
+      } catch (e) {}
+    }
+    if (this.musicProgressFill) this.musicProgressFill.style.width = '0%';
+    if (this._syncMusicUI) this._syncMusicUI();
+  }
+
+  setCustomWallpaperPaused(paused) {
+    if (!this.customAudio || !this.customPlaying || this.customPaused) return;
+    if (paused) {
+      this.customAudio.pause();
+    } else {
+      this.customAudio.play().catch(() => {});
+    }
+  }
+
   setMusicTrack(idx) {
     if (!this.audio) return;
     if (idx < 0) {
       this.wpMusicActive = false;
       this.audio.stopMusic();
     } else {
+      this.stopCustomMusic();
+      this.musicSource = 'fm';
       const clamped = Math.max(0, Math.min(TRACK_TITLES.length - 1, Math.round(idx)));
       this.audio.setMusicEnabled(true);
       this.wpMusicActive = true;
@@ -305,6 +779,9 @@ class MpeiDesktopWallpaper {
     const clamped = Math.max(0, Math.min(100, Math.round(Number(pct))));
     if (!Number.isFinite(clamped)) return;
     this.audio.setMusicVolume(clamped / 100);
+    if (this.customAudio) {
+      this.customAudio.volume = clamped / 100;
+    }
     if (this._syncMusicUI) this._syncMusicUI();
     if (this._saveAudioPrefs) this._saveAudioPrefs();
   }
@@ -432,6 +909,9 @@ class MpeiDesktopWallpaper {
       if (Number.isFinite(p.cameraZoom)) {
         this.cameraZoom = Math.max(75, Math.min(140, Math.round(p.cameraZoom)));
       }
+      if (Number.isFinite(p.uiScalePct)) {
+        this.uiScalePct = Math.max(75, Math.min(160, Math.round(p.uiScalePct)));
+      }
       if (Number.isFinite(p.bottomOffsetPct)) {
         this.bottomOffsetPct = Math.max(0, Math.min(10, Math.round(p.bottomOffsetPct * 10) / 10));
       }
@@ -442,10 +922,36 @@ class MpeiDesktopWallpaper {
         this.seasonIdx = p.seasonIdx;
       }
       if (typeof p.isNight === 'boolean') this.isNight = p.isNight;
-      if (p.timeMode === 'realistic') {
-        this.timeMode = 'realistic_mpei';
-      } else if (p.timeMode === 'manual' || p.timeMode === 'auto' || p.timeMode === 'realistic_mpei' || p.timeMode === 'realistic_custom') {
-        this.timeMode = p.timeMode;
+      if (typeof p.seasonAuto === 'boolean' || typeof p.dayTimeAuto === 'boolean' || typeof p.weatherAuto === 'boolean') {
+        this.locationMode = p.locationMode === 'custom' ? 'custom' : 'mpei';
+        this.seasonAuto = Boolean(p.seasonAuto);
+        this.dayTimeAuto = Boolean(p.dayTimeAuto);
+        this.weatherAuto = Boolean(p.weatherAuto);
+        this._syncLegacyTimeMode();
+      } else {
+        // Миграция со старого единого timeMode
+        if (p.timeMode === 'realistic' || p.timeMode === 'realistic_mpei') {
+          this.locationMode = 'mpei';
+          this.seasonAuto = true;
+          this.dayTimeAuto = true;
+          this.weatherAuto = true;
+        } else if (p.timeMode === 'realistic_custom') {
+          this.locationMode = 'custom';
+          this.seasonAuto = true;
+          this.dayTimeAuto = true;
+          this.weatherAuto = true;
+        } else if (p.timeMode === 'auto') {
+          this.locationMode = 'mpei';
+          this.seasonAuto = false;
+          this.dayTimeAuto = true;
+          this.weatherAuto = false;
+        } else {
+          this.locationMode = 'mpei';
+          this.seasonAuto = false;
+          this.dayTimeAuto = false;
+          this.weatherAuto = false;
+        }
+        this._syncLegacyTimeMode();
       }
       if (typeof p.weatherType === 'string' && WEATHER_MODES.some(w => w.id === p.weatherType)) {
         this.weatherType = p.weatherType;
@@ -490,10 +996,15 @@ class MpeiDesktopWallpaper {
         aspectIdx: this.aspectIdx,
         autoAspect: this.autoAspect,
         cameraZoom: this.cameraZoom,
+        uiScalePct: this.uiScalePct,
         bottomOffsetPct: this.bottomOffsetPct,
         bgDimPct: this.bgDimPct,
         seasonIdx: this.seasonIdx,
         isNight: this.isNight,
+        locationMode: this.locationMode,
+        seasonAuto: this.seasonAuto,
+        dayTimeAuto: this.dayTimeAuto,
+        weatherAuto: this.weatherAuto,
         timeMode: this.timeMode,
         weatherType: this.weatherType,
         isPrecip: this.isPrecip,
@@ -514,8 +1025,22 @@ class MpeiDesktopWallpaper {
     } catch (e) {}
   }
 
+  _syncLegacyTimeMode() {
+    if (this.seasonAuto || this.weatherAuto) {
+      this.timeMode = this.locationMode === 'custom' ? 'realistic_custom' : 'realistic_mpei';
+    } else if (this.dayTimeAuto) {
+      this.timeMode = this.locationMode === 'custom' ? 'realistic_custom' : 'auto';
+    } else {
+      this.timeMode = 'manual';
+    }
+  }
+
   isRealisticMode() {
-    return this.timeMode === 'realistic' || this.timeMode === 'realistic_mpei' || this.timeMode === 'realistic_custom';
+    return Boolean(this.seasonAuto || this.dayTimeAuto || this.weatherAuto);
+  }
+
+  needsOpenMeteo() {
+    return this.isRealisticMode();
   }
 
   get isRain() {
@@ -552,12 +1077,12 @@ class MpeiDesktopWallpaper {
 
   getCloudDensity() {
     if (this.isFog) {
-      if (this.isRealisticMode() && Number.isFinite(this.realCloudCover)) {
+      if (this.weatherAuto && Number.isFinite(this.realCloudCover)) {
         return Math.max(0.35, Math.min(0.65, this.realCloudCover / 100));
       }
       return 0.52;
     }
-    if (this.isRealisticMode() && Number.isFinite(this.realCloudCover)) {
+    if (this.weatherAuto && Number.isFinite(this.realCloudCover)) {
       const raw = this.realCloudCover / 100;
       if (this.isOvercast) {
         return Math.max(0.86, Math.min(1.0, raw));
@@ -574,7 +1099,7 @@ class MpeiDesktopWallpaper {
   }
 
   getActiveCoords() {
-    if (this.timeMode === 'realistic_custom') {
+    if (this.locationMode === 'custom') {
       return { lat: this.customLat, lon: this.customLon };
     }
     return MPEI_COORDS;
@@ -585,7 +1110,7 @@ class MpeiDesktopWallpaper {
       const coords = this.getActiveCoords();
       const offsetSec = Number.isFinite(this.realUtcOffsetSec)
         ? this.realUtcOffsetSec
-        : (this.timeMode === 'realistic_custom' ? Math.round(coords.lon / 15) * 3600 : 10800);
+        : (this.locationMode === 'custom' ? Math.round(coords.lon / 15) * 3600 : 10800);
       const d = new Date(Date.now() + offsetSec * 1000);
       return {
         month: d.getUTCMonth(),
@@ -659,8 +1184,8 @@ class MpeiDesktopWallpaper {
     }
 
     let mins, dayOfWeek;
-    if (this.timeMode === 'manual') {
-      // Ручной режим (вариант 2): фиксированный дневной или ночной профиль
+    if (!this.dayTimeAuto) {
+      // Ручной выбор День/Ночь: фиксированный дневной или ночной профиль
       dayOfWeek = 3; // типовой будний день (среда)
       mins = this.isNight ? (0 * 60 + 35) : (13 * 60 + 20);
     } else {
@@ -669,7 +1194,7 @@ class MpeiDesktopWallpaper {
       mins = loc.hours * 60 + loc.minutes;
     }
 
-    const cacheKey = `${this.timeMode}_${this.isNight ? 1 : 0}_${dayOfWeek}_${mins}`;
+    const cacheKey = `${this.dayTimeAuto ? 'A' : 'M'}_${this.isNight ? 1 : 0}_${dayOfWeek}_${mins}`;
     if (!forceRecalc && this._rhythmCache && this._rhythmCacheKey === cacheKey) {
       return this._rhythmCache;
     }
@@ -1109,17 +1634,22 @@ class MpeiDesktopWallpaper {
   }
 
   _applyRealWeatherPayload(payload, key) {
-    if (!payload || !this.isRealisticMode()) return;
+    if (!payload || !this.needsOpenMeteo()) return;
     this.realWeatherKey = key;
     this.realWeatherFetchedAt = payload.fetchedAt || Date.now();
     this.realTempC = Number.isFinite(payload.tempC) ? payload.tempC : null;
+    this.realWeatherType = (payload.weatherType && WEATHER_MODES.some(w => w.id === payload.weatherType))
+      ? payload.weatherType
+      : null;
     this.realCloudCover = Number.isFinite(payload.cloudCover) ? payload.cloudCover : null;
     this.realIsDay = typeof payload.isDay === 'boolean' ? payload.isDay : null;
     this.realUtcOffsetSec = Number.isFinite(payload.utcOffsetSec) ? payload.utcOffsetSec : null;
-    if (payload.weatherType && WEATHER_MODES.some(w => w.id === payload.weatherType)) {
+    if (this.weatherAuto && payload.weatherType && WEATHER_MODES.some(w => w.id === payload.weatherType)) {
       this.weatherType = payload.weatherType;
+      if (this.weatherType !== 'storm') this.lightningFlash = 0;
     }
     this._updateAutoTimeAndSeason(true);
+    this._pruneDisallowedTransit();
     if (this.skyOverscan !== undefined) {
       this.skyOverscan = this._getSkyCanvas();
     }
@@ -1127,7 +1657,7 @@ class MpeiDesktopWallpaper {
   }
 
   _fetchRealWeather(force = false) {
-    if (!this.isRealisticMode() || typeof fetch !== 'function') return;
+    if (!this.needsOpenMeteo() || typeof fetch !== 'function') return;
     const coords = this.getActiveCoords();
     const lat = Math.round(coords.lat * 1000) / 1000;
     const lon = Math.round(coords.lon * 1000) / 1000;
@@ -1191,10 +1721,10 @@ class MpeiDesktopWallpaper {
         try {
           localStorage.setItem(LIVE_WEATHER_CACHE_KEY, JSON.stringify(payload));
         } catch (e) {}
-        // Применяем только если пользователь всё ещё на тех же координатах и в реалистичном режиме
+        // Применяем только если пользователь всё ещё на тех же координатах и включён хотя бы один авторежим
         const curCoords = this.getActiveCoords();
         const curKey = `${curCoords.lat.toFixed(2)},${curCoords.lon.toFixed(2)}`;
-        if (this.isRealisticMode() && curKey === key) {
+        if (this.needsOpenMeteo() && curKey === key) {
           this._applyRealWeatherPayload(payload, key);
         }
       })
@@ -1206,12 +1736,12 @@ class MpeiDesktopWallpaper {
   }
 
   _updateAutoTimeAndSeason(refreshSky = true) {
-    if (this.timeMode === 'manual') return false;
+    if (!this.seasonAuto && !this.dayTimeAuto) return false;
     const locDate = this.getLocationDate();
     const coords = this.getActiveCoords();
     let changed = false;
 
-    if (this.isRealisticMode()) {
+    if (this.seasonAuto) {
       const calSeason = this._computeCalendarSeasonIdx(locDate.month, coords.lat);
       if (this.seasonIdx !== calSeason) {
         this.seasonIdx = calSeason;
@@ -1228,12 +1758,14 @@ class MpeiDesktopWallpaper {
       }
     }
 
-    const wantNight = (this.isRealisticMode() && typeof this.realIsDay === 'boolean')
-      ? !this.realIsDay
-      : this._computeAutoNight(locDate, SEASONS[this.seasonIdx].id);
-    if (this.isNight !== wantNight) {
-      this.isNight = wantNight;
-      changed = true;
+    if (this.dayTimeAuto) {
+      const wantNight = (typeof this.realIsDay === 'boolean')
+        ? !this.realIsDay
+        : this._computeAutoNight(locDate, SEASONS[this.seasonIdx].id);
+      if (this.isNight !== wantNight) {
+        this.isNight = wantNight;
+        changed = true;
+      }
     }
 
     if (changed && refreshSky && this.skyCaches) {
@@ -1406,10 +1938,57 @@ class MpeiDesktopWallpaper {
     return this.skyCaches[key];
   }
 
-  setSeason(idx) {
-    if (this.isRealisticMode()) {
-      this.timeMode = 'auto';
+  _pruneDisallowedTransit() {
+    const r = this.getLivingRhythm(true);
+    if (!r.enabled) return;
+    if (!r.allowBus && this.cars) {
+      this.cars = this.cars.filter(c => !c.pal || !c.pal.isBus);
     }
+    if (!r.allowTram) {
+      if (this.tram && (!this.tram.isSweeper || !this.isSnow)) {
+        this.tram = null;
+      }
+      this.tramSpawnTimer = Math.max(this.tramSpawnTimer || 0, 95 + Math.random() * 60);
+    }
+  }
+
+  setLocationMode(mode) {
+    const next = mode === 'custom' ? 'custom' : 'mpei';
+    if (this.locationMode !== next) {
+      this.locationMode = next;
+      this.realTempC = null;
+      this.realCloudCover = null;
+      this.realIsDay = null;
+      this.realUtcOffsetSec = null;
+      this.realWeatherKey = '';
+    }
+    this._syncLegacyTimeMode();
+    this._rhythmCacheKey = '';
+    this._clockCacheKey = '';
+    this._updateAutoTimeAndSeason(false);
+    this._applyInitialWindowsForRhythm();
+    this._pruneDisallowedTransit();
+    if (this.needsOpenMeteo()) {
+      this._fetchRealWeather(true);
+    }
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  setSeasonAuto(flag) {
+    this.seasonAuto = Boolean(flag);
+    this._syncLegacyTimeMode();
+    this._updateAutoTimeAndSeason(false);
+    if (this.needsOpenMeteo()) this._fetchRealWeather(false);
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  setSeason(idx) {
+    this.seasonAuto = false;
+    this._syncLegacyTimeMode();
     this.seasonIdx = ((idx % SEASONS.length) + SEASONS.length) % SEASONS.length;
     if (this.season === 'winter') {
       this.people = this.people.filter(p => !p.isRider);
@@ -1420,7 +1999,7 @@ class MpeiDesktopWallpaper {
       this.tram = null;
       this.tramSpawnTimer = 1.2;
     }
-    if (this.timeMode === 'auto') {
+    if (this.dayTimeAuto) {
       this._updateAutoTimeAndSeason(false);
     }
     this.skyOverscan = this._getSkyCanvas();
@@ -1428,8 +2007,22 @@ class MpeiDesktopWallpaper {
     this._savePrefs();
   }
 
+  setDayTimeAuto(flag) {
+    this.dayTimeAuto = Boolean(flag);
+    this._syncLegacyTimeMode();
+    this._rhythmCacheKey = '';
+    this._updateAutoTimeAndSeason(false);
+    this._applyInitialWindowsForRhythm();
+    this._pruneDisallowedTransit();
+    if (this.needsOpenMeteo()) this._fetchRealWeather(false);
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
   setNight(flag) {
-    this.timeMode = 'manual';
+    this.dayTimeAuto = false;
+    this._syncLegacyTimeMode();
     this.isNight = Boolean(flag);
     this._rhythmCacheKey = '';
     this._applyInitialWindowsForRhythm();
@@ -1440,23 +2033,35 @@ class MpeiDesktopWallpaper {
 
   setTimeMode(mode) {
     const normalized = mode === 'realistic' ? 'realistic_mpei' : mode;
-    if (this.timeMode !== normalized) {
-      this.timeMode = normalized;
-      if (!this.isRealisticMode()) {
-        this.realIsDay = null;
-        this.realCloudCover = null;
-      } else {
-        this.realIsDay = null;
-        this.realTempC = null;
-        this.realCloudCover = null;
-        this.realUtcOffsetSec = null;
-        this.realWeatherKey = '';
-      }
+    if (normalized === 'realistic_mpei') {
+      this.locationMode = 'mpei';
+      this.seasonAuto = true;
+      this.dayTimeAuto = true;
+      this.weatherAuto = true;
+    } else if (normalized === 'realistic_custom') {
+      this.locationMode = 'custom';
+      this.seasonAuto = true;
+      this.dayTimeAuto = true;
+      this.weatherAuto = true;
+    } else if (normalized === 'auto') {
+      this.dayTimeAuto = true;
+    } else {
+      this.seasonAuto = false;
+      this.dayTimeAuto = false;
+      this.weatherAuto = false;
     }
+    this._syncLegacyTimeMode();
+    this.realIsDay = null;
+    this.realTempC = null;
+    this.realWeatherType = null;
+    this.realCloudCover = null;
+    this.realUtcOffsetSec = null;
+    this.realWeatherKey = '';
     this._rhythmCacheKey = '';
     this._updateAutoTimeAndSeason(false);
     this._applyInitialWindowsForRhythm();
-    if (this.isRealisticMode()) {
+    this._pruneDisallowedTransit();
+    if (this.needsOpenMeteo()) {
       this._fetchRealWeather(false);
     }
     this.skyOverscan = this._getSkyCanvas();
@@ -1478,13 +2083,14 @@ class MpeiDesktopWallpaper {
     }
     if (changed) {
       this.realTempC = null;
+      this.realWeatherType = null;
       this.realCloudCover = null;
       this.realIsDay = null;
       this.realUtcOffsetSec = null;
       this.realWeatherKey = '';
-      if (this.timeMode === 'realistic_custom') {
+      if (this.locationMode === 'custom') {
         this._updateAutoTimeAndSeason(false);
-        this._fetchRealWeather(true);
+        if (this.needsOpenMeteo()) this._fetchRealWeather(true);
         this.skyOverscan = this._getSkyCanvas();
       }
       this._syncEnvUI();
@@ -1492,13 +2098,26 @@ class MpeiDesktopWallpaper {
     }
   }
 
-  setWeather(type) {
-    if (!WEATHER_MODES.some(w => w.id === type)) return;
-    if (this.isRealisticMode()) {
-      this.timeMode = 'auto';
-      this.realIsDay = null;
-      this.realCloudCover = null;
+  setWeatherAuto(flag) {
+    this.weatherAuto = Boolean(flag);
+    this._syncLegacyTimeMode();
+    if (this.weatherAuto) {
+      this.realWeatherKey = '';
+      this._fetchRealWeather(true);
     }
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
+  setWeather(type) {
+    if (type === 'auto') {
+      this.setWeatherAuto(true);
+      return;
+    }
+    if (!WEATHER_MODES.some(w => w.id === type)) return;
+    this.weatherAuto = false;
+    this._syncLegacyTimeMode();
     this.weatherType = type;
     if (type !== 'storm') this.lightningFlash = 0;
     this.skyOverscan = this._getSkyCanvas();
@@ -1516,6 +2135,17 @@ class MpeiDesktopWallpaper {
     this._savePrefs();
   }
 
+  setUiScalePct(pct) {
+    const clamped = Math.max(75, Math.min(160, Math.round(Number(pct) || 100)));
+    if (clamped === this.uiScalePct) {
+      this._syncEnvUI();
+      return;
+    }
+    this.uiScalePct = clamped;
+    this._syncEnvUI();
+    this._savePrefs();
+  }
+
   setShowClockTemp(flag) {
     this.showClockTemp = Boolean(flag);
     this._clockCacheKey = '';
@@ -1527,6 +2157,7 @@ class MpeiDesktopWallpaper {
     this.dynamicRhythm = Boolean(flag);
     this._rhythmCacheKey = '';
     this._applyInitialWindowsForRhythm();
+    this._pruneDisallowedTransit();
     this._syncEnvUI();
     this._savePrefs();
   }
@@ -1577,33 +2208,43 @@ class MpeiDesktopWallpaper {
 
   _syncEnvUI() {
     const isWinter = this.season === 'winter';
-    const isReal = this.isRealisticMode();
-    const isRealCustom = this.timeMode === 'realistic_custom';
-    const isAuto = this.timeMode === 'auto';
+    const isCustomLoc = this.locationMode === 'custom';
     const weatherMeta = WEATHER_MODES.find(w => w.id === this.weatherType) || WEATHER_MODES[0];
+    const seasonShort = SEASONS[this.seasonIdx].label.replace(/^СЕЗОН:\s*/, '');
 
-    this.seasonNameLabel.textContent = SEASONS[this.seasonIdx].label + (isReal ? ' (РЕАЛ)' : '');
-    if (isReal || isAuto) {
-      this.dayTimeNameLabel.textContent = 'СУТКИ: АВТО (' + (this.isNight ? 'НОЧЬ' : 'ДЕНЬ') + ')';
-    } else {
-      this.dayTimeNameLabel.textContent = this.isNight ? 'СУТКИ: НОЧЬ' : 'СУТКИ: ДЕНЬ';
-    }
-    this.weatherNameLabel.textContent = 'ПОГОДА: ' + weatherMeta.label + (isReal ? ' (РЕАЛ)' : '');
+    this.seasonNameLabel.textContent = this.seasonAuto
+      ? `СЕЗОН: АВТО (${seasonShort})`
+      : SEASONS[this.seasonIdx].label;
+    this.dayTimeNameLabel.textContent = this.dayTimeAuto
+      ? ('СУТКИ: АВТО (' + (this.isNight ? 'НОЧЬ' : 'ДЕНЬ') + ')')
+      : (this.isNight ? 'СУТКИ: НОЧЬ' : 'СУТКИ: ДЕНЬ');
+    this.weatherNameLabel.textContent = this.weatherAuto
+      ? `ПОГОДА: АВТО (${weatherMeta.label})`
+      : ('ПОГОДА: ' + weatherMeta.label);
 
+    const anyAuto = this.isRealisticMode();
     if (this.syncModeLabel) {
-      this.syncModeLabel.textContent = this.timeMode === 'realistic_mpei'
-        ? 'ПОГОДА И ВРЕМЯ: МЭИ (МСК)'
-        : (isRealCustom ? 'ПОГОДА И ВРЕМЯ: КООРДИНАТЫ' : 'ПОГОДА И ВРЕМЯ: ВРУЧНУЮ');
+      if (!anyAuto) {
+        this.syncModeLabel.textContent = 'ЛОКАЦИЯ: НЕ АКТИВНА';
+      } else {
+        this.syncModeLabel.textContent = isCustomLoc
+          ? 'ЛОКАЦИЯ: КООРДИНАТЫ'
+          : 'ЛОКАЦИЯ: МЭИ (МСК)';
+      }
     }
-    if (this.syncModeBtns) {
-      this.syncModeBtns.forEach((b) => {
-        const m = b.getAttribute('data-sync-mode');
-        const active = (m === 'manual' && !isReal) || (m === 'mpei' && this.timeMode === 'realistic_mpei') || (m === 'custom' && isRealCustom);
-        b.classList.toggle('is-active', active);
+    if (this.locationBar) {
+      this.locationBar.style.opacity = anyAuto ? '1' : '0.54';
+    }
+    if (this.tempToggleBtn) {
+      this.tempToggleBtn.style.opacity = anyAuto ? '1' : '0.54';
+    }
+    if (this.locModeBtns) {
+      this.locModeBtns.forEach((b) => {
+        b.classList.toggle('is-active', anyAuto && b.getAttribute('data-loc-mode') === this.locationMode);
       });
     }
     if (this.customCoordsRow) {
-      this.customCoordsRow.style.display = isRealCustom ? 'flex' : 'none';
+      this.customCoordsRow.style.display = isCustomLoc ? 'flex' : 'none';
     }
     if (this.latInput && document.activeElement !== this.latInput) {
       this.latInput.value = String(this.customLat);
@@ -1623,16 +2264,24 @@ class MpeiDesktopWallpaper {
     }
 
     this.seasonBtns.forEach((b) => {
-      b.classList.toggle('is-active', parseInt(b.getAttribute('data-season'), 10) === this.seasonIdx);
+      const attr = b.getAttribute('data-season');
+      const active = attr === 'auto'
+        ? this.seasonAuto
+        : (!this.seasonAuto && parseInt(attr, 10) === this.seasonIdx);
+      b.classList.toggle('is-active', active);
     });
     this.nightBtns.forEach((b) => {
       const v = parseInt(b.getAttribute('data-night'), 10);
-      const active = (isAuto || isReal) ? (v === 2) : ((v === 1) === this.isNight && v !== 2);
+      const active = this.dayTimeAuto ? (v === 2) : ((v === 1) === this.isNight && v !== 2);
       b.classList.toggle('is-active', active);
     });
     if (this.weatherBtns) {
       this.weatherBtns.forEach((b) => {
-        b.classList.toggle('is-active', b.getAttribute('data-weather') === this.weatherType);
+        const attr = b.getAttribute('data-weather');
+        const active = attr === 'auto'
+          ? this.weatherAuto
+          : (!this.weatherAuto && attr === this.weatherType);
+        b.classList.toggle('is-active', active);
       });
     }
 
@@ -1661,6 +2310,11 @@ class MpeiDesktopWallpaper {
     });
     if (this.zoomRange) this.zoomRange.value = String(this.cameraZoom);
     if (this.zoomInput) this.zoomInput.value = String(this.cameraZoom);
+    if (this.uiScaleRange) this.uiScaleRange.value = String(this.uiScalePct);
+    if (this.uiScaleInput) this.uiScaleInput.value = String(this.uiScalePct);
+    if (this.settingsSheet) {
+      this.settingsSheet.style.setProperty('--ui-scale', String(this.uiScalePct / 100));
+    }
     if (this.bottomOffsetRange) this.bottomOffsetRange.value = String(this.bottomOffsetPct);
     if (this.bottomOffsetInput) this.bottomOffsetInput.value = String(this.bottomOffsetPct);
     if (this.dimRange) this.dimRange.value = String(this.bgDimPct);
@@ -1673,13 +2327,13 @@ class MpeiDesktopWallpaper {
 
   _syncLiveWeatherStatus() {
     if (!this.liveWeatherStatus) return;
-    const isReal = this.isRealisticMode();
-    if (!isReal) {
+    if (!this.isRealisticMode()) {
       this.liveWeatherStatus.style.display = 'none';
       return;
     }
-    const isRealCustom = this.timeMode === 'realistic_custom';
-    const weatherMeta = WEATHER_MODES.find(w => w.id === this.weatherType) || WEATHER_MODES[0];
+    const isRealCustom = this.locationMode === 'custom';
+    const realWId = this.realWeatherType || (this.weatherAuto ? this.weatherType : null);
+    const weatherMeta = realWId ? WEATHER_MODES.find(w => w.id === realWId) : null;
     const d = this.getLocationDate();
     const timeStr =
       String(d.hours).padStart(2, '0') + ':' +
@@ -1689,7 +2343,8 @@ class MpeiDesktopWallpaper {
     if (Number.isFinite(this.realTempC)) {
       const tInt = Math.round(this.realTempC);
       const sign = tInt > 0 ? '+' : (tInt < 0 ? '-' : '');
-      this.liveWeatherStatus.textContent = `${locName}: ${sign}${Math.abs(tInt)}°C, ${weatherMeta.label.toLowerCase()} · ${timeStr}`;
+      const wSuffix = weatherMeta ? `, ${weatherMeta.label.toLowerCase()}` : '';
+      this.liveWeatherStatus.textContent = `${locName}: ${sign}${Math.abs(tInt)}°C${wSuffix} · ${timeStr}`;
     } else {
       this.liveWeatherStatus.textContent = `${locName}: ${timeStr} (загрузка погоды...)`;
     }
@@ -1806,6 +2461,10 @@ class MpeiDesktopWallpaper {
       this.setCameraZoom(v);
     });
 
+    bindRangeNumberPair(this.uiScaleRange, this.uiScaleInput, 75, 160, false, (v) => {
+      this.setUiScalePct(v);
+    });
+
     bindRangeNumberPair(this.bottomOffsetRange, this.bottomOffsetInput, 0, 10, true, (v) => {
       this.setBottomOffsetPct(v);
     });
@@ -1830,26 +2489,26 @@ class MpeiDesktopWallpaper {
   });
     this.seasonBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.setSeason(parseInt(btn.getAttribute('data-season'), 10) || 0);
+        const raw = btn.getAttribute('data-season');
+        if (raw === 'auto') this.setSeasonAuto(true);
+        else this.setSeason(parseInt(raw, 10) || 0);
       });
     });
     this.nightBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const v = parseInt(btn.getAttribute('data-night'), 10);
         if (v === 2) {
-          this.setTimeMode('auto');
+          this.setDayTimeAuto(true);
         } else {
           this.setNight(v === 1);
         }
       });
     });
-    if (this.syncModeBtns) {
-      this.syncModeBtns.forEach((btn) => {
+    if (this.locModeBtns) {
+      this.locModeBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const m = btn.getAttribute('data-sync-mode');
-          if (m === 'mpei') this.setTimeMode('realistic_mpei');
-          else if (m === 'custom') this.setTimeMode('realistic_custom');
-          else this.setTimeMode('manual');
+          const m = btn.getAttribute('data-loc-mode');
+          this.setLocationMode(m === 'custom' ? 'custom' : 'mpei');
         });
       });
     }
@@ -2377,8 +3036,8 @@ class MpeiDesktopWallpaper {
         jacket: mp.jacket,
         bodyType: 'moto'
       },
-      w: 22,
-      h: 15
+      w: 18,
+      h: 13
     };
   }
 
@@ -2455,8 +3114,8 @@ class MpeiDesktopWallpaper {
         vehicleStyle: pick.vehicleStyle,
         bodyType: 'courier'
       },
-      w: 19,
-      h: 16
+      w: 15,
+      h: 13
     };
   }
 
@@ -2502,20 +3161,78 @@ class MpeiDesktopWallpaper {
     const motoChance = this.season === 'winter' ? 0 : 0.05;
     let pal, w, h = 16;
 
-    if (roll < 0.04) {
+    if (roll < 0.035) {
       pal = { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', isAmbulance: true };
-      w = 44;
-    } else if (roll < 0.06) {
+      w = 54;
+      h = 20;
+    } else if (roll < 0.060) {
+      pal = { body: '#dc2626', roof: '#ef4444', dark: '#991b1b', isFireTruck: true };
+      w = 70;
+      h = 24;
+    } else if (roll < 0.075) {
       pal = { body: '#111827', roof: '#334155', dark: '#090d16', isSkSedan: true };
       w = 42;
-    } else if (roll < 0.08) {
+    } else if (roll < 0.092) {
       pal = { body: '#172554', roof: '#1e3a8a', dark: '#1e293b', isSkVan: true };
       w = 45;
-    } else if (roll < 0.08 + courierChance) {
+    } else if (roll < 0.092 + courierChance) {
       return this._pickCourierSpec();
-    } else if (roll < 0.08 + courierChance + motoChance) {
+    } else if (roll < 0.092 + courierChance + motoChance) {
       return this._pickMotorcycleSpec();
-    } else if (roll < 0.08 + courierChance + motoChance + 0.12) {
+    } else if (roll < 0.092 + courierChance + motoChance + 0.10) {
+      // Цельнометаллические ГАЗели / фургоны (чаще всего просто белые)
+      const vanPals = [
+        { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', stripe: null },
+        { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', stripe: null },
+        { body: '#f1f5f9', roof: '#ffffff', dark: '#94a3b8', stripe: null },
+        { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', stripe: '#2563eb' },
+        { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', stripe: '#f59e0b' },
+        { body: '#e2e8f0', roof: '#f8fafc', dark: '#64748b', stripe: null },
+        { body: '#cbd5e1', roof: '#e2e8f0', dark: '#64748b', stripe: null },
+        { body: '#1d4ed8', roof: '#3b82f6', dark: '#1e3a8a', stripe: '#f8fafc' }
+      ];
+      const vp = vanPals[Math.floor(Math.random() * vanPals.length)];
+      pal = { body: vp.body, roof: vp.roof, dark: vp.dark, stripe: vp.stripe, bodyType: 'van' };
+      w = 54;
+      h = 20;
+    } else if (roll < 0.092 + courierChance + motoChance + 0.17) {
+      // Портеры и ГАЗели с белой изотермической будкой
+      const cabPals = [
+        { cab: '#f8fafc', cabRoof: '#ffffff', cabDark: '#cbd5e1' },
+        { cab: '#f8fafc', cabRoof: '#ffffff', cabDark: '#cbd5e1' },
+        { cab: '#1d4ed8', cabRoof: '#3b82f6', cabDark: '#1e3a8a' },
+        { cab: '#334155', cabRoof: '#64748b', cabDark: '#0f172a' },
+        { cab: '#b91c1c', cabRoof: '#ef4444', cabDark: '#7f1d1d' },
+        { cab: '#cbd5e1', cabRoof: '#f1f5f9', cabDark: '#64748b' }
+      ];
+      const cp = cabPals[Math.floor(Math.random() * cabPals.length)];
+      const boxStripe = Math.random() < 0.30 ? ['#2563eb', '#16a34a', '#ea580c', '#dc2626'][Math.floor(Math.random() * 4)] : null;
+      const isHeavyTruck = Math.random() < 0.45;
+      pal = { body: '#f8fafc', roof: '#ffffff', dark: '#cbd5e1', cab: cp.cab, cabRoof: cp.cabRoof, cabDark: cp.cabDark, stripe: boxStripe, bodyType: 'boxtruck', isHeavy: isHeavyTruck };
+      w = isHeavyTruck ? 68 : 58; // Грузовая ГАЗель/Портер (58), крупный городской грузовик-фургон (68)
+      h = isHeavyTruck ? 25 : 23;
+    } else if (roll < 0.092 + courierChance + motoChance + 0.23) {
+      // Бортовые ГАЗели / Портеры с тентом
+      const cabPals = [
+        { cab: '#f8fafc', cabRoof: '#ffffff', cabDark: '#cbd5e1' },
+        { cab: '#f8fafc', cabRoof: '#ffffff', cabDark: '#cbd5e1' },
+        { cab: '#0284c7', cabRoof: '#38bdf8', cabDark: '#0369a1' },
+        { cab: '#334155', cabRoof: '#64748b', cabDark: '#0f172a' },
+        { cab: '#15803d', cabRoof: '#4ade80', cabDark: '#14532d' }
+      ];
+      const tentPals = [
+        { body: '#94a3b8', roof: '#cbd5e1', dark: '#475569' }, // Серый тент
+        { body: '#1d4ed8', roof: '#3b82f6', dark: '#1e3a8a' }, // Синий тент
+        { body: '#d6c7b2', roof: '#efe7da', dark: '#8c7a65' }, // Светло-бежевый тент
+        { body: '#3f6212', roof: '#65a30d', dark: '#1a2e05' }  // Хаки/зелёный тент
+      ];
+      const cp = cabPals[Math.floor(Math.random() * cabPals.length)];
+      const tp = tentPals[Math.floor(Math.random() * tentPals.length)];
+      const isHeavyTruck = Math.random() < 0.45;
+      pal = { body: tp.body, roof: tp.roof, dark: tp.dark, cab: cp.cab, cabRoof: cp.cabRoof, cabDark: cp.cabDark, bodyType: 'tenttruck', isHeavy: isHeavyTruck };
+      w = isHeavyTruck ? 68 : 58;
+      h = isHeavyTruck ? 25 : 23;
+    } else if (roll < 0.092 + courierChance + motoChance + 0.31) {
       const mp = matizPalettes[Math.floor(Math.random() * matizPalettes.length)];
       pal = { body: mp.body, roof: mp.roof, dark: mp.dark, bodyType: 'matiz' };
       w = 30;
@@ -2566,7 +3283,8 @@ class MpeiDesktopWallpaper {
     if (isCourier) {
       chosenLane = outerLane;
     }
-    const isSpecial = pal.isAmbulance || pal.isSkSedan || pal.isSkVan;
+    const isSpecial = pal.isAmbulance || pal.isFireTruck || pal.isSkSedan || pal.isSkVan;
+    const isCommercial = pal.bodyType === 'van' || pal.bodyType === 'boxtruck' || pal.bodyType === 'tenttruck';
     const x = startX !== null ? startX : (dir === 1 ? -this.padX - w - 24 : W + this.padX + w + 24);
 
     // Машины на нужной полосе (верхняя полоса 0 направо на ул. Лапина, нижняя полоса 0 налево на ул. Лапина) могут повернуть на правую улицу
@@ -2590,7 +3308,7 @@ class MpeiDesktopWallpaper {
       y: dir === -1 ? UPPER_LANE_YS[chosenLane] : LOWER_LANE_YS[chosenLane],
       w,
       h,
-      maxSpeed: (isSpecial ? 62 : (pal.bodyType === 'moto' ? 66 : (pal.bodyType === 'matiz' ? 48 : 52))) + Math.random() * 18,
+      maxSpeed: (isSpecial ? 62 : (pal.bodyType === 'moto' ? 66 : (isCommercial ? 46 : (pal.bodyType === 'matiz' ? 48 : 52)))) + Math.random() * (isCommercial ? 12 : 18),
       speed: forcedSpec ? (startX !== null ? 54 : 18) : 50,
       willTurnRightSide,
       willTurnBottomSide,
@@ -3719,14 +4437,15 @@ class MpeiDesktopWallpaper {
 
     if (!this.tram) {
       const canNormalTram = rhythm.allowTram;
-      const canNightSweeper = !canNormalTram && rhythm.nightSweeperOnly && (this.season === 'winter' || this.isSnow);
+      // Ночью в нерабочие часы трамваев выходит только снегоочиститель ГС-4 и ТОЛЬКО если реально идёт снег/метель
+      const canNightSweeper = !canNormalTram && rhythm.nightSweeperOnly && this.isSnow;
       if (canNormalTram || canNightSweeper) {
         this.tramSpawnTimer -= dt;
         if (this.tramSpawnTimer <= 0) {
           this.tram = this._makeTram(this.nextTramDir, canNightSweeper ? true : null);
           this.nextTramDir *= -1;
           if (canNightSweeper) {
-            this.tramSpawnTimer = 65 + Math.random() * 55;
+            this.tramSpawnTimer = 110 + Math.random() * 70;
           }
         }
       }
@@ -3920,7 +4639,7 @@ class MpeiDesktopWallpaper {
         if (this.settingsOverlay && !this.settingsOverlay.classList.contains('is-hidden')) {
           this._syncLiveWeatherStatus();
         }
-        if ((Date.now() - this.realWeatherFetchedAt) >= 20 * 60 * 1000) {
+        if (this.needsOpenMeteo() && (Date.now() - this.realWeatherFetchedAt) >= 20 * 60 * 1000) {
           this._fetchRealWeather(false);
         }
       }
@@ -3933,7 +4652,13 @@ class MpeiDesktopWallpaper {
       if (this.nextLightningTimer <= 0) {
         this.lightningFlash = 0.85 + Math.random() * 0.25;
         this.nextLightningTimer = 10 + Math.random() * 14;
+        if (this.audio) {
+          this.audio.playThunder();
+        }
       }
+    }
+    if (this._updateMusicSeekDisplay && !this.settingsOverlay.classList.contains('is-hidden')) {
+      this._updateMusicSeekDisplay(false);
     }
     this._updatePinkGirl(dt);
     this._updateCartGroup(dt);
@@ -4311,11 +5036,12 @@ class MpeiDesktopWallpaper {
       }
 
       if (p.kind === 'ped') {
+        const pedPrevX = p.x;
+        const pedPrevY = p.y;
         p.crossPaused = false;
         const isBoardHold = (p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot') && p.boardDelay > 0;
-        const botWaitThreshold = this.padBot >= 4 ? 364.0 : 360.0;
+        const botWaitThreshold = this.padBot >= 4 ? 365.1 : 360.0;
         const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold;
-        if (!isWaiting) p.phase += dt * 8.5;
 
         // Периодическое курение обычных прохожих (на ходу по тротуарам и в ожидании транспорта на остановке;
         // тушат сигарету сразу при приезде своего транспорта или перед входом в арки МЭИ)
@@ -4847,6 +5573,14 @@ class MpeiDesktopWallpaper {
             const pushDown = ey >= -1.2 || p.mode === 'toCrossTop' || p.y >= WINTER_ELKA_BASE_Y - 1;
             const targetY = pushDown ? (WINTER_ELKA_BASE_Y + 6.5) : (WINTER_ELKA_BASE_Y - 7.5);
             p.y += Math.sign(targetY - p.y) * Math.min(Math.abs(targetY - p.y), Math.max(26, p.speed) * dt * 1.4);
+          }
+        }
+
+        if (dt > 0) {
+          const pedMoved = Math.abs(p.x - pedPrevX) > 0.001 || Math.abs(p.y - pedPrevY) > 0.001;
+          p.isStandingStill = !pedMoved || p.crossPaused;
+          if (!p.isStandingStill && !isWaiting) {
+            p.phase += dt * 8.5;
           }
         }
 

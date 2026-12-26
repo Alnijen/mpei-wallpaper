@@ -5,6 +5,11 @@ const path = require('path');
 
 // Разрешаем мгновенный запуск синтезатора Web Audio API (YM2612 + SN76489)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Не даём Windows/Chromium замораживать рендер при перекрытии полноэкранными приложениями и играми
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -19,13 +24,33 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: false
     }
   });
 
   win.setMenuBarVisibility(false);
   const indexPath = path.join(__dirname, 'www', 'index.html');
   win.loadFile(indexPath);
+
+  // Мягкое пробуждение цикла рендера после возврата из полноэкранных игр/приложений
+  const wakeRenderer = () => {
+    if (win.isDestroyed()) return;
+    try {
+      win.webContents.invalidate();
+      win.webContents.executeJavaScript('if(window.__mpeiWakeUp)window.__mpeiWakeUp();', true).catch(() => {});
+    } catch (e) {}
+  };
+  win.on('restore', wakeRenderer);
+  win.on('show', wakeRenderer);
+  win.on('focus', wakeRenderer);
+
+  // Автовосстановление при аварийном сбросе рендера/GPU драйвером Windows
+  win.webContents.on('render-process-gone', () => {
+    if (!win.isDestroyed()) {
+      win.loadFile(indexPath);
+    }
+  });
 
   // Запрещаем открытие всплывающих окон и переходы на внешние URL
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -43,6 +68,16 @@ function createWindow() {
     }
   });
 }
+
+app.on('child-process-gone', (event, details) => {
+  if (details && details.type === 'GPU') {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) {
+        w.webContents.executeJavaScript('if(window.__mpeiWakeUp)window.__mpeiWakeUp();', true).catch(() => {});
+      }
+    }
+  }
+});
 
 app.whenReady().then(() => {
   createWindow();

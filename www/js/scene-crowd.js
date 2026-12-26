@@ -77,8 +77,8 @@ const y = Math.round(p.y + (isPanic ? 0 : (p.jumpOffsetY || 0)));
     const isSmokingPose = p.mode === 'smoking';
     const hasCigarette = isSmokingPose || Boolean(p.casualSmoking);
     const isBoardHold = (p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot') && p.boardDelay > 0;
-    const botWaitThreshold = this.padBot >= 4 ? 364.0 : 360.0;
-    const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused;
+    const botWaitThreshold = this.padBot >= 4 ? 365.1 : 360.0;
+    const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused || p.isStandingStill;
     const isFleeing = p.mode === 'fleeing' || p.mode === 'panicRun';
     const isStunned = (p.dazeTimer && p.dazeTimer > 0) || (p.stunTimer && p.stunTimer > 0);
     const s = (isSmokingPose || isWaiting || isStunned) ? 0 : Math.sin(p.phase);
@@ -318,27 +318,55 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
 
     if (isVertical) {
       const facingViewer = p.mode === 'sideWalkOut' || p.mode === 'botSideWalkIn' || p.mode === 'crossingDown' || p.mode === 'waitCrossTop';
-      // Компактные колёса
+      // Компактные колёса по бокам
       ctx.fillStyle = '#090d16';
       ctx.fillRect(x - 3, y - 2, 1, 2);
       ctx.fillRect(x + 2, y - 2, 1, 2);
-      // Белый грузовой кузов (6x3)
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(x - 3, y - 5, 6, 4);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(x - 2, y - 5, 4, 3);
-      // Синий стикер и компактный лидар сверху
-      ctx.fillStyle = '#2563eb';
-      ctx.fillRect(x - 2, y - 4, 4, 1);
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(x - 1, y - 6, 2, 1);
-      // Фара спереди или красный стоп сзади + гирлянда
-      ctx.fillStyle = facingViewer ? '#fef9c3' : '#ef4444';
-      ctx.fillRect(x - 1, y - 3, 2, 1);
-      ctx.fillStyle = rainbow[ledIdx];
-      ctx.fillRect(x - 2, y - 5, 1, 1);
-      ctx.fillStyle = rainbow[(ledIdx + 2) % rainbow.length];
-      ctx.fillRect(x + 1, y - 5, 1, 1);
+
+      if (facingViewer) {
+        // Едет НА зрителя (сверху вниз по зебре / с боковых улиц):
+        // сзади чуть видна белая крышка грузового короба с радужными диодами, а СПЕРЕДИ — чёрный нос-сенсор, лидар и широкая фара!
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x - 2, y - 6, 4, 1);
+        ctx.fillStyle = rainbow[ledIdx];
+        ctx.fillRect(x - 2, y - 6, 1, 1);
+        ctx.fillStyle = rainbow[(ledIdx + 2) % rainbow.length];
+        ctx.fillRect(x + 1, y - 6, 1, 1);
+        // Чёрный передний нос с сенсорами и камерой
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 3, y - 5, 6, 4);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x - 2, y - 5, 4, 2);
+        // Башенка лидара сверху на носу
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(x - 1, y - 6, 2, 1);
+        // Яркая передняя фара во всю ширину носа + ночной пучок света вперёд (вниз)
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(x - 2, y - 3, 4, 1);
+        if (isNight) {
+          ctx.fillStyle = 'rgba(254, 249, 195, 0.28)';
+          ctx.fillRect(x - 2, y - 1, 4, 3);
+        }
+      } else {
+        // Едет ОТ зрителя (снизу вверх по зебре / вглубь боковых улиц):
+        // спереди виден белый грузовой короб с синей полосой, радужной лентой и красным стоп-сигналом!
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 3, y - 5, 6, 4);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x - 2, y - 5, 4, 3);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(x - 2, y - 4, 4, 1);
+        // Кончик лидара впереди сверху
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x - 1, y - 6, 2, 1);
+        // Красный задний габарит + радужные светодиоды
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x - 1, y - 3, 2, 1);
+        ctx.fillStyle = rainbow[ledIdx];
+        ctx.fillRect(x - 2, y - 5, 1, 1);
+        ctx.fillStyle = rainbow[(ledIdx + 2) % rainbow.length];
+        ctx.fillRect(x + 1, y - 5, 1, 1);
+      }
     } else {
       // Компактный вид сбоку (8x5, по колено/бедро человеку: ЧЁРНЫЙ НОС-ЛИДАР СПЕРЕДИ, БЕЛЫЙ КОРОБ СЗАДИ!)
       for (const wx of [x - 4, x - 1, x + 2]) {
@@ -395,9 +423,10 @@ ctx.fillRect(p.isFemale ? x - 1 : x - 2, groundY, p.isFemale ? 3 : 5, 1);
     }
 
     // Высокий тонкий флагшток Яндекс.Ровера (~1.5 высоты корпуса, как в жизни) со светящимся красным флажком наверху
+    const facingViewerVert = isVertical && (p.mode === 'sideWalkOut' || p.mode === 'botSideWalkIn' || p.mode === 'crossingDown' || p.mode === 'waitCrossTop');
     const flagX = isVertical ? (x + 1) : (dir === 1 ? x : (x - 1));
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(flagX, y - 12, 1, 7);
+    ctx.fillRect(flagX, y - 12, 1, facingViewerVert ? 6 : 7);
     const flagBannerX = isVertical ? flagX : (dir === 1 ? (flagX - 1) : flagX);
     if (isNight) {
       ctx.fillStyle = 'rgba(255, 59, 59, 0.34)';

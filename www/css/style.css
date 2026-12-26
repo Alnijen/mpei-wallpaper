@@ -119,9 +119,10 @@ html, body {
 }
 
 .paper-sheet {
+  --ui-scale: 1;
   position: relative;
   width: 100%;
-  max-width: 380px;
+  max-width: min(94vw, calc(380px * var(--ui-scale)));
   max-height: 94vh;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -144,14 +145,14 @@ html, body {
     0 14px 36px rgba(0, 0, 0, 0.72),
     inset 0 0 24px rgba(155, 132, 88, 0.36),
     3px 3px 0 rgba(0, 0, 0, 0.42);
-  padding: 8px;
-  font-size: clamp(10px, 1.15vw, 12px);
+  padding: calc(8px * var(--ui-scale));
+  font-size: calc(clamp(10px, 1.15vw, 12px) * var(--ui-scale));
   line-height: 1.34;
 }
 
 .paper-inner {
   border: 1px solid rgba(35, 32, 26, 0.55);
-  padding: 9px 11px 7px;
+  padding: 0.75em 0.92em 0.58em;
 }
 
 .paper-top-meta {
@@ -221,23 +222,153 @@ html, body {
 
 .settings-tab-panel {
   display: none;
-  min-height: 176px;
+  min-height: 15.2em;
 }
 
 .settings-tab-panel.is-active {
   display: block;
 }
 
-.weather-btns-grid {
+.track-btns.weather-btns-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  gap: 4px;
+}
+
+.track-btns.aspect-btns-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   width: 100%;
   gap: 4px;
 }
 
-.weather-btns-grid .env-chip {
+.track-btns.weather-btns-grid .env-chip,
+.track-btns.aspect-btns-grid .env-chip {
   text-align: center;
   padding: 2px 3px;
+}
+
+.player-source-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 100%;
+}
+
+.player-source-row .env-chip {
+  padding: 3px 4px;
+  text-align: center;
+}
+
+.player-controls-row {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 1fr 1fr;
+  gap: 4px;
+  width: 100%;
+}
+
+.player-controls-row .env-chip {
+  padding: 3px 4px;
+  text-align: center;
+}
+
+.player-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0;
+}
+
+.player-seek-range {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-time-label {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 72px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-playlist-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.custom-playlist-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 4px;
+  width: 100%;
+}
+
+.custom-playlist-actions .env-chip {
+  padding: 3px 4px;
+  text-align: center;
+}
+
+.custom-playlist-hint {
+  font-size: 0.78em;
+  color: var(--ink-muted);
+  line-height: 1.28;
+}
+
+.custom-playlist-drawer {
+  max-height: 112px;
+  overflow-y: auto;
+  border: 1px solid rgba(72, 65, 53, 0.55);
+  background: rgba(244, 236, 214, 0.92);
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #8b7e66 transparent;
+}
+
+.custom-track-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-bottom: 1px dotted rgba(107, 99, 84, 0.5);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8em;
+  text-align: left;
+  padding: 3px 5px;
+  cursor: pointer;
+}
+
+.custom-track-item:last-child {
+  border-bottom: none;
+}
+
+.custom-track-item:hover {
+  background: rgba(143, 20, 20, 0.1);
+}
+
+.custom-track-item.is-active {
+  background: #8f1414;
+  color: #fef3c7;
+  font-weight: 700;
+}
+
+.custom-track-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .track-bar {
@@ -358,26 +489,26 @@ html, body {
 }
 
 .slider-bar .track-label {
-  min-width: 78px;
+  min-width: 6.5em;
 }
 
 .paper-range {
   flex: 1;
-  min-width: 70px;
+  min-width: 5.5em;
   accent-color: #8f1414;
   cursor: pointer;
   margin: 0;
 }
 
 .paper-num-input {
-  width: 44px;
+  width: 3.85em;
   border: 1px solid #2b2720;
   background: #f4ecd6;
   color: #1c1e22;
   font-family: inherit;
   font-size: 0.86em;
   font-weight: 700;
-  padding: 2px 3px;
+  padding: 0.18em 0.25em;
   border-radius: 2px;
   text-align: center;
   box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.14);

@@ -18,6 +18,10 @@ class MegaDriveFMAudio {
     this._hiddenSuspended = false;
 
     this.trackIndex = 0;
+    this.playMode = 'one'; // 'one' | 'all' | 'shuffle'
+    this.loopsPerTrack = 3; // 3 полных круга (~75-90 сек) на трек перед переходом в режимах all/shuffle
+    this.loopCount = 0;
+    this.onTrackAutoChange = null;
     this.step = 0;
     this.nextTime = 0;
     this.timerId = null;
@@ -252,9 +256,13 @@ class MegaDriveFMAudio {
     return Math.max(0.0001, 0.56 * this.sfxVolume * this.weVolumeScale);
   }
 
-  _prepareSfx() {
+  _prepareSfx(allowUnlock = true) {
     if (!this.sfxEnabled || this._wpPaused || this.sfxVolume <= 0 || this.weVolumeScale <= 0) return false;
-    this.unlock();
+    if (allowUnlock) {
+      this.unlock();
+    } else if (!this.ctx || this.ctx.state !== 'running') {
+      return false;
+    }
     if (!this.ctx || !this.sfxYmBus || !this.sfxPsgBus) return false;
     this.sfxGain.gain.setValueAtTime(this._getTargetSfxGain(), this.ctx.currentTime);
     return true;
@@ -263,9 +271,13 @@ class MegaDriveFMAudio {
   setTrack(idx, previewIfStopped = false) {
     this.trackIndex = Math.max(0, Math.min(this.tracks.length - 1, idx));
     this.step = 0;
+    this.loopCount = 0;
     this.unlock();
     if (this.ctx) this.nextTime = this.ctx.currentTime + 0.03;
-    if (previewIfStopped && this.musicEnabled) this.startMusic();
+    if (previewIfStopped && this.musicEnabled) {
+      this.setPaused(false);
+      this.startMusic();
+    }
   }
 
   _getTargetMusicGain() {
@@ -380,6 +392,7 @@ class MegaDriveFMAudio {
     this.isPlaying = true;
     this.isPaused = false;
     this.step = 0;
+    this.loopCount = 0;
     this.nextTime = this.ctx.currentTime + 0.05;
     this.setMusicEnabled(this.musicEnabled);
     if (this.timerId) clearInterval(this.timerId);
@@ -388,30 +401,100 @@ class MegaDriveFMAudio {
 
   stopMusic() {
     this.isPlaying = false;
+    this.isPaused = false;
+    this.step = 0;
+    this.loopCount = 0;
     if (this.timerId) {
       clearInterval(this.timerId);
       this.timerId = null;
     }
   }
 
+  setPlayMode(mode) {
+    if (mode === 'one' || mode === 'all' || mode === 'shuffle') {
+      this.playMode = mode;
+    }
+  }
+
+  getTrackProgress() {
+    const tr = this.tracks[this.trackIndex];
+    const total = (tr && tr.steps) ? tr.steps : 256;
+    const loops = Math.max(1, this.loopsPerTrack || 3);
+    const totalAll = total * loops;
+    const cur = (this.loopCount % loops) * total + (this.step % total);
+    return Math.max(0, Math.min(1, cur / totalAll));
+  }
+
+  getTrackTimeInfo() {
+    const tr = this.tracks[this.trackIndex];
+    const totalSteps = (tr && tr.steps) ? tr.steps : 256;
+    const bpm = (tr && tr.bpm) ? tr.bpm : 120;
+    const stepDur = 60 / bpm / 4;
+    const loops = Math.max(1, this.loopsPerTrack || 3);
+    const totalAll = totalSteps * loops;
+    const curSteps = (this.loopCount % loops) * totalSteps + (this.step % totalSteps);
+    return {
+      current: curSteps * stepDur,
+      duration: totalAll * stepDur,
+      ratio: Math.max(0, Math.min(1, curSteps / totalAll))
+    };
+  }
+
+  seekTrackProgress(ratio) {
+    const r = Math.max(0, Math.min(0.9999, Number(ratio) || 0));
+    const tr = this.tracks[this.trackIndex];
+    const total = (tr && tr.steps) ? tr.steps : 256;
+    const loops = Math.max(1, this.loopsPerTrack || 3);
+    const targetAll = Math.floor(r * total * loops);
+    this.loopCount = Math.floor(targetAll / total);
+    this.step = targetAll % total;
+    if (this.ctx) this.nextTime = this.ctx.currentTime + 0.03;
+  }
+
   _tick() {
     if (!this.ctx || !this.isPlaying) return;
     if (this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
+    // На паузе или при выключенной музыке шаг и прогресс полностью заморожены
+    if (this.isPaused || !this.musicEnabled) {
+      this.nextTime = now + 0.05;
+      return;
+    }
     // Защита от накопления шагов после сворачивания вкладки или сна устройства
     if (this.nextTime < now - 0.35) {
       this.nextTime = now + 0.04;
     }
-    const tr = this.tracks[this.trackIndex];
-    const stepDur = 60 / tr.bpm / 4;
-    const totalSteps = tr.steps || 256;
     let guard = 0;
     while (this.nextTime < now + 0.11 && guard < 8) {
-      if (!this.isPaused && this.musicEnabled) {
-        this._playStep(tr, this.step % totalSteps, this.nextTime, stepDur);
-      }
+      const tr = this.tracks[this.trackIndex];
+      const stepDur = 60 / tr.bpm / 4;
+      const totalSteps = tr.steps || 256;
+      this._playStep(tr, this.step % totalSteps, this.nextTime, stepDur);
       this.nextTime += stepDur;
-      this.step = (this.step + 1) % totalSteps;
+      this.step += 1;
+      if (this.step >= totalSteps) {
+        this.step = 0;
+        this.loopCount += 1;
+        const loopsTarget = Math.max(1, this.loopsPerTrack || 3);
+        if (this.loopCount >= loopsTarget) {
+          this.loopCount = 0;
+          if (this.playMode === 'all' && this.tracks.length > 1) {
+            this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
+            if (typeof this.onTrackAutoChange === 'function') {
+              this.onTrackAutoChange(this.trackIndex);
+            }
+          } else if (this.playMode === 'shuffle' && this.tracks.length > 1) {
+            let nextIdx = this.trackIndex;
+            while (nextIdx === this.trackIndex) {
+              nextIdx = Math.floor(Math.random() * this.tracks.length);
+            }
+            this.trackIndex = nextIdx;
+            if (typeof this.onTrackAutoChange === 'function') {
+              this.onTrackAutoChange(this.trackIndex);
+            }
+          }
+        }
+      }
       guard++;
     }
   }
@@ -711,5 +794,68 @@ class MegaDriveFMAudio {
       this._fm(t, f, d, brassCfg, null, this.sfxYmBus);
       this._psgTone(t, psgHarm[i], d, 0.065, this.sfxPsgBus);
     });
+  }
+
+  playThunder() {
+    const nowMs = performance.now();
+    if (this._lastThunderMs && nowMs - this._lastThunderMs < 3500) return;
+    this._lastThunderMs = nowMs;
+    if (!this._prepareSfx(false)) return;
+    if (!this.ctx || !this.sfxPsgBus || !this.sfxYmBus) return;
+    try {
+      const now = this.ctx.currentTime + 0.10; // Естественная задержка раската после вспышки молнии
+
+      // 1. Первичный треск разряда (белый шум LFSR через фильтр)
+      if (this.lfsrWhiteBuf) {
+        const crack = this.ctx.createBufferSource();
+        crack.buffer = this.lfsrWhiteBuf;
+        crack.loop = true;
+        crack.playbackRate.setValueAtTime(0.42 + Math.random() * 0.16, now);
+        const cf = this.ctx.createBiquadFilter();
+        cf.type = 'lowpass';
+        cf.frequency.setValueAtTime(1450, now);
+        cf.frequency.exponentialRampToValueAtTime(210, now + 0.48);
+        const cg = this.ctx.createGain();
+        cg.gain.setValueAtTime(0.0001, now);
+        cg.gain.linearRampToValueAtTime(0.28, now + 0.025);
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+        crack.connect(cf).connect(cg).connect(this.sfxPsgBus);
+        crack.start(now);
+        crack.stop(now + 0.58);
+      }
+
+      // 2. Раскатистый низкий рокот грома (2 наложенные волны LFSR + НЧ-фильтр)
+      const rumbleBuf = this.lfsrWhiteBuf || this.lfsrPeriodicBuf;
+      if (rumbleBuf) {
+        const waves = [
+          { off: 0.06, dur: 1.85, rate: 0.16 + Math.random() * 0.05, f0: 420, f1: 72, peak: 0.34 },
+          { off: 0.52, dur: 1.65, rate: 0.12 + Math.random() * 0.04, f0: 280, f1: 58, peak: 0.25 }
+        ];
+        for (const w of waves) {
+          const t0 = now + w.off;
+          const src = this.ctx.createBufferSource();
+          src.buffer = rumbleBuf;
+          src.loop = true;
+          src.playbackRate.setValueAtTime(w.rate, t0);
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(w.f0, t0);
+          lp.frequency.exponentialRampToValueAtTime(w.f1, t0 + w.dur);
+          lp.Q.value = 1.4;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(w.peak, t0 + 0.14);
+          g.gain.exponentialRampToValueAtTime(w.peak * 0.45, t0 + w.dur * 0.45);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + w.dur);
+          src.connect(lp).connect(g).connect(this.sfxPsgBus);
+          src.start(t0);
+          src.stop(t0 + w.dur + 0.05);
+        }
+      }
+
+      // 3. Глубокий 16-битный FM-суббас YM2612 для фактуры раската
+      const subCfg = { ratio: 1, idx: 2.2, idxSus: 0.5, idxDec: 0.45, vol: 0.22 };
+      this._fm(now + 0.04, 42, 0.95, subCfg, { slide: 1.55, slideDur: 0.42 }, this.sfxYmBus);
+    } catch (e) {}
   }
 }

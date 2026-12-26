@@ -10,12 +10,13 @@ const weBridge = {
   paused: false,
   fpsLimit: 0,
   syncMode: 'mpei',
-  manualSeason: 2,
+  manualSeason: 'auto',
   manualTimeMode: 'auto',
-  manualWeather: 'clear',
+  manualWeather: 'auto',
   customLat: '55.755',
   customLon: '37.708',
   pendingUserProps: null,
+  customMusicFiles: new Set(),
   initialSyncDone: false,
   rafId: null,
   lastTime: 0,
@@ -83,8 +84,13 @@ function applyWallpaperUserProperties(scene, properties) {
     weBridge.syncMode = Boolean(properties.we_realistic.value) ? 'mpei' : 'manual';
   }
   if (properties.we_season && properties.we_season.value !== undefined) {
-    const v = parseInt(properties.we_season.value, 10);
-    if (Number.isFinite(v)) weBridge.manualSeason = v;
+    const raw = String(properties.we_season.value);
+    if (raw === 'auto') {
+      weBridge.manualSeason = 'auto';
+    } else {
+      const v = parseInt(raw, 10);
+      if (Number.isFinite(v)) weBridge.manualSeason = v;
+    }
   }
   if (properties.we_time_mode && properties.we_time_mode.value !== undefined) {
     weBridge.manualTimeMode = String(properties.we_time_mode.value);
@@ -134,6 +140,10 @@ function applyWallpaperUserProperties(scene, properties) {
     const v = Number(effectiveProps.we_zoom.value);
     if (Number.isFinite(v)) scene.setCameraZoom(v);
   }
+  if (effectiveProps.we_ui_scale && effectiveProps.we_ui_scale.value !== undefined) {
+    const v = Number(effectiveProps.we_ui_scale.value);
+    if (Number.isFinite(v)) scene.setUiScalePct(v);
+  }
   if (effectiveProps.we_bottom_offset && effectiveProps.we_bottom_offset.value !== undefined) {
     const v = Number(effectiveProps.we_bottom_offset.value);
     if (Number.isFinite(v)) scene.setBottomOffsetPct(v);
@@ -155,26 +165,28 @@ function applyWallpaperUserProperties(scene, properties) {
 
   if (syncModeChanged) {
     if (weBridge.syncMode === 'mpei') {
-      scene.setTimeMode('realistic_mpei');
+      scene.setLocationMode('mpei');
     } else if (weBridge.syncMode === 'custom') {
       scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
-      scene.setTimeMode('realistic_custom');
-    } else {
-      scene.setSeason(weBridge.manualSeason);
-      if (weBridge.manualTimeMode === 'day') scene.setNight(false);
-      else if (weBridge.manualTimeMode === 'night') scene.setNight(true);
-      else scene.setTimeMode('auto');
-      scene.setWeather(weBridge.manualWeather);
+      scene.setLocationMode('custom');
+    } else if (weBridge.syncMode === 'manual') {
+      scene.setSeasonAuto(false);
+      scene.setDayTimeAuto(false);
+      scene.setWeatherAuto(false);
     }
-  } else {
-    // Адресное применение каждого поля без сброса соседних
-    if (seasonChanged) scene.setSeason(weBridge.manualSeason);
-    if (timeModeChanged) {
-      if (weBridge.manualTimeMode === 'day') scene.setNight(false);
-      else if (weBridge.manualTimeMode === 'night') scene.setNight(true);
-      else scene.setTimeMode('auto');
-    }
-    if (weatherChanged) scene.setWeather(weBridge.manualWeather);
+  }
+  if (seasonChanged) {
+    if (weBridge.manualSeason === 'auto') scene.setSeasonAuto(true);
+    else scene.setSeason(Number(weBridge.manualSeason) || 0);
+  }
+  if (timeModeChanged) {
+    if (weBridge.manualTimeMode === 'day') scene.setNight(false);
+    else if (weBridge.manualTimeMode === 'night') scene.setNight(true);
+    else scene.setDayTimeAuto(true);
+  }
+  if (weatherChanged) {
+    if (weBridge.manualWeather === 'auto') scene.setWeatherAuto(true);
+    else scene.setWeather(weBridge.manualWeather);
   }
 
   if (effectiveProps.we_peds && effectiveProps.we_peds.value !== undefined) {
@@ -223,6 +235,9 @@ window.wallpaperPropertyListener = {
     if (weBridge.scene && weBridge.scene.audio) {
       weBridge.scene.audio.setWallpaperPaused(nextPaused);
     }
+    if (weBridge.scene && typeof weBridge.scene.setCustomWallpaperPaused === 'function') {
+      weBridge.scene.setCustomWallpaperPaused(nextPaused);
+    }
 
     if (nextPaused) {
       if (weBridge.rafId !== null) {
@@ -249,10 +264,35 @@ window.wallpaperPropertyListener = {
     } else {
       weBridge.pendingUserProps = Object.assign(weBridge.pendingUserProps || {}, properties);
     }
+  },
+
+  userDirectoryFilesAddedOrChanged(propertyName, changedFiles) {
+    if (propertyName !== 'we_custom_music_dir' || !Array.isArray(changedFiles)) return;
+    for (const f of changedFiles) {
+      if (typeof f === 'string' && f.length > 0) {
+        weBridge.customMusicFiles.add('file:///' + f);
+      }
+    }
+    if (weBridge.scene && typeof weBridge.scene.setWeCustomMusicUrls === 'function') {
+      weBridge.scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
+    }
+  },
+
+  userDirectoryFilesRemoved(propertyName, removedFiles) {
+    if (propertyName !== 'we_custom_music_dir' || !Array.isArray(removedFiles)) return;
+    for (const f of removedFiles) {
+      if (typeof f === 'string' && f.length > 0) {
+        weBridge.customMusicFiles.delete('file:///' + f);
+      }
+    }
+    if (weBridge.scene && typeof weBridge.scene.setWeCustomMusicUrls === 'function') {
+      weBridge.scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
+    }
   }
 };
 
 function initWallpaper() {
+  const isAndroidLiveWallpaper = /[?&]liveWallpaper=1(?:&|$)/.test(window.location.search);
   const scene = new MpeiDesktopWallpaper();
   window.__mpeiScene = scene;
   weBridge.scene = scene;
@@ -261,8 +301,20 @@ function initWallpaper() {
     applyWallpaperUserProperties(scene, weBridge.pendingUserProps);
     weBridge.pendingUserProps = null;
   }
-  if (scene.audio && weBridge.paused) {
+  if (weBridge.customMusicFiles.size > 0 && typeof scene.setWeCustomMusicUrls === 'function') {
+    scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
+  }
+  if (scene.audio && (weBridge.paused || isAndroidLiveWallpaper)) {
     scene.audio.setWallpaperPaused(true);
+  }
+
+  // Кнопка установки системных живых обоев на Android (внутри APK-приложения)
+  const setAndroidWpBtn = document.getElementById('setAndroidWallpaperBtn');
+  if (setAndroidWpBtn && !isAndroidLiveWallpaper && window.MpeiAndroidBridge && typeof window.MpeiAndroidBridge.openLiveWallpaperChooser === 'function') {
+    setAndroidWpBtn.style.display = 'block';
+    setAndroidWpBtn.addEventListener('click', () => {
+      window.MpeiAndroidBridge.openLiveWallpaperChooser();
+    });
   }
 
   // Поддержка системной кнопки «Назад» на Android (Capacitor 6 App plugin + запасной вариант Cordova)
@@ -286,7 +338,49 @@ function initWallpaper() {
     document.addEventListener('backbutton', handleBackNavigation);
   }
 
+  // Перезагрузка настроек из общего localStorage при возврате на рабочий стол Android
+  window.__mpeiReloadPrefs = () => {
+    const prevSeason = scene.seasonIdx;
+    const prevNight = scene.isNight;
+    const prevWeather = scene.weatherType;
+    const prevAspect = scene.aspectIdx;
+    const prevAutoAspect = scene.autoAspect;
+    const prevZoom = scene.cameraZoom;
+    const prevBot = scene.bottomOffsetPct;
+    const prevRhythm = scene.dynamicRhythm;
+    scene._loadPrefs();
+    scene._updateAutoTimeAndSeason(false);
+    if (scene.isRealisticMode()) {
+      scene._fetchRealWeather(false);
+    }
+    if (prevAspect !== scene.aspectIdx || prevAutoAspect !== scene.autoAspect ||
+        prevZoom !== scene.cameraZoom || prevBot !== scene.bottomOffsetPct) {
+      scene._applyAspectGeometry();
+    }
+    if (prevSeason !== scene.seasonIdx || prevNight !== scene.isNight ||
+        prevWeather !== scene.weatherType || prevRhythm !== scene.dynamicRhythm) {
+      scene._rhythmCacheKey = '';
+      scene._clockCacheKey = '';
+      scene.skyOverscan = scene._getSkyCanvas();
+      scene._applyInitialWindowsForRhythm();
+    }
+    scene._syncEnvUI();
+    scene.render();
+  };
+
+  if (isAndroidLiveWallpaper) {
+    // В режиме системных живых обоев Android тики подаются напрямую из MpeiLiveWallpaperService (30 FPS, пауза при выключении экрана)
+    window.__mpeiLwTick = (dtSec) => {
+      const dt = Math.min(0.05, Math.max(0.001, Number(dtSec) || 0.033));
+      scene.update(dt);
+      scene.render();
+    };
+    scene.render();
+    return;
+  }
+
   weBridge.lastTime = performance.now();
+  let lastLoopHeartbeat = performance.now();
 
   function loop(now) {
     if (weBridge.paused) {
@@ -294,6 +388,7 @@ function initWallpaper() {
       return;
     }
     weBridge.rafId = requestAnimationFrame(loop);
+    lastLoopHeartbeat = now;
 
     const dt = Math.min(0.05, Math.max(0, (now - weBridge.lastTime) / 1000));
     weBridge.lastTime = now;
@@ -303,9 +398,41 @@ function initWallpaper() {
 
   weBridge.startLoop = () => {
     if (!weBridge.paused && weBridge.rafId === null) {
+      weBridge.lastTime = performance.now();
+      lastLoopHeartbeat = weBridge.lastTime;
       weBridge.rafId = requestAnimationFrame(loop);
     }
   };
+
+  // Пробуждение рендера и аудио после возврата из полноэкранных игр/приложений (защита от зависания rAF)
+  window.__mpeiWakeUp = () => {
+    if (weBridge.paused) return;
+    if (weBridge.rafId !== null) {
+      cancelAnimationFrame(weBridge.rafId);
+      weBridge.rafId = null;
+    }
+    weBridge.lastTime = performance.now();
+    lastLoopHeartbeat = weBridge.lastTime;
+    scene.render();
+    weBridge.rafId = requestAnimationFrame(loop);
+    if (scene.audio && scene.audio.ctx && scene.audio.ctx.state === 'suspended' && !scene.audio._wpPaused) {
+      scene.audio.ctx.resume().catch(() => {});
+    }
+  };
+
+  window.addEventListener('focus', () => window.__mpeiWakeUp());
+  window.addEventListener('pageshow', () => window.__mpeiWakeUp());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) window.__mpeiWakeUp();
+  });
+
+  // Страховочный watchdog: если Windows после полноэкранного режима «потеряла» callback rAF, мягко перезапускаем цикл
+  setInterval(() => {
+    if (weBridge.paused || document.hidden) return;
+    if (performance.now() - lastLoopHeartbeat > 1400) {
+      window.__mpeiWakeUp();
+    }
+  }, 1500);
 
   // Отрисовываем первый кадр сразу и запускаем цикл, если обои не на паузе
   scene.render();
@@ -319,7 +446,7 @@ if (document.readyState === 'loading') {
 }
 
 // Регистрация офлайн-воркера для веб-приложения (iPhone / мобильный браузер по http/https)
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+if ('serviceWorker' in navigator && !/[?&]liveWallpaper=1(?:&|$)/.test(window.location.search) && (location.protocol === 'https:' || location.protocol === 'http:')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
