@@ -2270,6 +2270,9 @@ class MpeiDesktopWallpaper {
 
     this.crtOverlay.classList.toggle('is-off', !this.crtEnabled);
     this.crtStateLabel.textContent = this.crtEnabled ? 'ВКЛ' : 'ВЫКЛ';
+    if (typeof window !== 'undefined' && window.MpeiAndroidLwBridge && typeof window.MpeiAndroidLwBridge.setCrtEnabled === 'function') {
+      try { window.MpeiAndroidLwBridge.setCrtEnabled(Boolean(this.crtEnabled)); } catch (e) {}
+    }
     if (this.tempStateLabel) {
       this.tempStateLabel.textContent = this.showClockTemp ? 'ВКЛ' : 'ВЫКЛ';
     }

@@ -384,16 +384,32 @@ function initWallpaper() {
 
   if (isAndroidLiveWallpaper) {
     document.body.classList.add('is-live-wallpaper');
+    const syncNativeCrt = () => {
+      if (window.MpeiAndroidLwBridge && typeof window.MpeiAndroidLwBridge.setCrtEnabled === 'function') {
+        try { window.MpeiAndroidLwBridge.setCrtEnabled(Boolean(scene.crtEnabled)); } catch (e) {}
+      }
+    };
+    syncNativeCrt();
     // Точное соотношение сторон физического экрана Android (без искажений от devicePixelRatio)
     window.__mpeiSetLwViewport = (sw, sh) => {
       if (sw > 0 && sh > 0) {
         window.__mpeiLwSize = { w: Number(sw), h: Number(sh) };
         scene._applyAspectGeometry();
         scene.skyOverscan = scene._getSkyCanvas();
+        syncNativeCrt();
         scene.render();
       }
     };
-    // В режиме системных живых обоев Android тики подаются напрямую из MpeiLiveWallpaperService (целевые 60 FPS, пауза при выключении экрана)
+    // Конвейерный тик для Android WallpaperService (Choreographer 60 FPS)
+    let lwLastNow = performance.now();
+    window.__mpeiLwResetClock = () => { lwLastNow = performance.now(); };
+    window.__mpeiT = () => {
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lwLastNow) / 1000));
+      lwLastNow = now;
+      scene.update(dt);
+      scene.render();
+    };
     window.__mpeiLwTick = (dtSec) => {
       const dt = Math.min(0.05, Math.max(0.001, Number(dtSec) || 0.016));
       scene.update(dt);
