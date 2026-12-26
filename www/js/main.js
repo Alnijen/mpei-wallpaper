@@ -317,6 +317,20 @@ function initWallpaper() {
     });
   }
 
+  // Автооткрытие меню настроек, если приложение запущено тапом по часам на системных живых обоях
+  window.__mpeiOpenSettingsFromNative = () => {
+    if (!isAndroidLiveWallpaper) {
+      scene.toggleSettings(true);
+    }
+  };
+  if (!isAndroidLiveWallpaper && window.MpeiAndroidBridge && typeof window.MpeiAndroidBridge.consumePendingOpenSettings === 'function') {
+    try {
+      if (window.MpeiAndroidBridge.consumePendingOpenSettings()) {
+        setTimeout(() => scene.toggleSettings(true), 120);
+      }
+    } catch (e) {}
+  }
+
   // Поддержка системной кнопки «Назад» на Android (Capacitor 6 App plugin + запасной вариант Cordova)
   const handleBackNavigation = (e) => {
     if (!scene.settingsOverlay.classList.contains('is-hidden')) {
@@ -369,11 +383,29 @@ function initWallpaper() {
   };
 
   if (isAndroidLiveWallpaper) {
-    // В режиме системных живых обоев Android тики подаются напрямую из MpeiLiveWallpaperService (30 FPS, пауза при выключении экрана)
+    document.body.classList.add('is-live-wallpaper');
+    // В режиме системных живых обоев Android тики подаются напрямую из MpeiLiveWallpaperService (целевые 60 FPS, пауза при выключении экрана)
     window.__mpeiLwTick = (dtSec) => {
-      const dt = Math.min(0.05, Math.max(0.001, Number(dtSec) || 0.033));
+      const dt = Math.min(0.05, Math.max(0.001, Number(dtSec) || 0.016));
       scene.update(dt);
       scene.render();
+    };
+    // Одиночный тап по красным часам МЭИ на рабочем столе открывает настройки приложения
+    window.__mpeiLwTap = (nx, ny) => {
+      if (!scene || !scene.canvas) return;
+      const rect = scene.canvas.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return;
+      const cx = nx * window.innerWidth;
+      const cy = ny * window.innerHeight;
+      const px = ((cx - rect.left) / rect.width) * scene.viewW - scene.padX;
+      const py = ((cy - rect.top) / rect.height) * scene.viewH - scene.padY;
+      // Увеличенная зона вокруг красных часов для удобного попадания пальцем
+      if (px >= CLOCK_HITBOX.x1 - 14 && px <= CLOCK_HITBOX.x2 + 14 &&
+          py >= CLOCK_HITBOX.y1 - 14 && py <= CLOCK_HITBOX.y2 + 14) {
+        if (window.MpeiAndroidLwBridge && typeof window.MpeiAndroidLwBridge.openSettings === 'function') {
+          window.MpeiAndroidLwBridge.openSettings();
+        }
+      }
     };
     scene.render();
     return;

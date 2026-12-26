@@ -90,8 +90,13 @@ html, body {
   transition: opacity 0.18s ease;
 }
 
-.crt-scanlines.is-off {
-  opacity: 0;
+.crt-scanlines.is-off,
+body.is-live-wallpaper .crt-scanlines {
+  display: none;
+}
+
+body.is-live-wallpaper .screen-frame {
+  box-shadow: none;
 }
 
 /* Скрытое бумажное меню настроек (открывается кликом по часам МЭИ) */
