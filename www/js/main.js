@@ -382,6 +382,12 @@ function initWallpaper() {
   weBridge.lastTime = performance.now();
   let lastLoopHeartbeat = performance.now();
 
+  // Wallpaper Engine не ограничивает частоту requestAnimationFrame для web-обоев:
+  // оно приходит в applyGeneralProperties(fps) и хранится в weBridge.fpsLimit.
+  // Раньше цикл его игнорировал и рисовал на каждом тике монитора (144+ к/с).
+  const DEFAULT_FPS_LIMIT = 30;
+  let nextFrameDue = 0;
+
   function loop(now) {
     if (weBridge.paused) {
       weBridge.rafId = null;
@@ -390,7 +396,14 @@ function initWallpaper() {
     weBridge.rafId = requestAnimationFrame(loop);
     lastLoopHeartbeat = now;
 
-    const dt = Math.min(0.05, Math.max(0, (now - weBridge.lastTime) / 1000));
+    const limit = weBridge.fpsLimit > 0 ? weBridge.fpsLimit : DEFAULT_FPS_LIMIT;
+    const interval = 1000 / limit;
+    if (now < nextFrameDue) return;
+    nextFrameDue += interval;
+    if (nextFrameDue <= now) nextFrameDue = now + interval;
+
+    // При 15 FPS кадр длится ~67 мс: прежний потолок 0.05 с замедлял анимацию на четверть.
+    const dt = Math.min(0.1, Math.max(0, (now - weBridge.lastTime) / 1000));
     weBridge.lastTime = now;
     scene.update(dt);
     scene.render();
@@ -400,6 +413,7 @@ function initWallpaper() {
     if (!weBridge.paused && weBridge.rafId === null) {
       weBridge.lastTime = performance.now();
       lastLoopHeartbeat = weBridge.lastTime;
+      nextFrameDue = 0;
       weBridge.rafId = requestAnimationFrame(loop);
     }
   };
@@ -413,6 +427,7 @@ function initWallpaper() {
     }
     weBridge.lastTime = performance.now();
     lastLoopHeartbeat = weBridge.lastTime;
+    nextFrameDue = 0;
     scene.render();
     weBridge.rafId = requestAnimationFrame(loop);
     if (scene.audio && scene.audio.ctx && scene.audio.ctx.state === 'suspended' && !scene.audio._wpPaused) {
