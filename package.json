@@ -1,6 +1,6 @@
 {
   "name": "mpei-live-wallpaper",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Главный корпус МЭИ — живые обои (YM2612 + SN76489)",
   "author": "Alnijen",
   "main": "electron-main.js",
@@ -10,7 +10,8 @@
     "cap:add:android": "npx cap add android",
     "cap:sync": "npx cap sync",
     "cap:open:android": "npx cap open android",
-    "bundle:single": "node scripts/build-single.js"
+    "bundle:single": "node scripts/build-single.js",
+    "test": "node scripts/test.js"
   },
   "build": {
     "appId": "ru.alnijen.mpei",

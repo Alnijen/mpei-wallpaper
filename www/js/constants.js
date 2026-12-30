@@ -7,6 +7,13 @@
 function extendClass(TargetClass, MixinClass) {
   const descriptors = Object.getOwnPropertyDescriptors(MixinClass.prototype);
   delete descriptors.constructor;
+  for (const key of Object.keys(descriptors)) {
+    if (Object.prototype.hasOwnProperty.call(TargetClass.prototype, key)) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[MPEI] extendClass duplicate method overwritten:', key);
+      }
+    }
+  }
   Object.defineProperties(TargetClass.prototype, descriptors);
 }
 

@@ -65,6 +65,63 @@ _ensurePersonTraits(p) {
     this._ensurePersonTraits(p);
 
     const isPanic = p.kind === 'panic' || p.mode === 'fleeing' || p.mode === 'panicRun';
+    const isSideWalk = p.mode === 'sideWalkIn' || p.mode === 'sideWalkOut';
+    const inArchPassage = !p._offscreenSprite && !isSideWalk && p.y < 265.5 && p.kind !== 'panic';
+    const isStunned = (p.dazeTimer && p.dazeTimer > 0) || (p.stunTimer && p.stunTimer > 0);
+    const hasJump = !isPanic && Boolean(p.jumpOffsetY);
+
+    // Кэшируем спрайты всех обычных прохожих (3 фазы шага, направление, сигарета, зонтик)
+    if (!isPanic && !isSideWalk && !inArchPassage && !isStunned && !hasJump && typeof this._getActorSpriteCached === 'function') {
+      const x = Math.round(p.x + (p.danceSwayX || 0));
+      const y = Math.round(p.y);
+      const dir = p.dir >= 0 ? 1 : -1;
+      const isSmokingPose = p.mode === 'smoking';
+      const hasCigarette = isSmokingPose || Boolean(p.casualSmoking);
+      const isBoardHold = (p.mode === 'boardBus' || p.mode === 'boardTram' || p.mode === 'boardTramBot') && p.boardDelay > 0;
+      const botWaitThreshold = this.padBot >= 4 ? 365.1 : 360.0;
+      const isWaiting = p.mode === 'waitCrossTop' || (p.mode === 'waitCrossBot' && p.y <= botWaitThreshold) || p.mode === 'waitTransit' || p.mode === 'waitTransitBot' || isBoardHold || p.crossPaused || p.isStandingStill;
+      const s = (isSmokingPose || isWaiting) ? 0 : Math.sin(p.phase);
+      const stepFrame = s > 0.35 ? 1 : (s < -0.35 ? -1 : 0);
+
+      if (this.isRain && p.hasUmbrella === undefined) {
+        p.hasUmbrella = Math.random() < 0.78;
+        const uCols = ['#1e293b', '#dc2626', '#2563eb', '#6d28d9', '#0f766e', '#be185d', '#334155'];
+        p.umbCol = uCols[Math.floor(Math.random() * uCols.length)];
+      }
+      const umbKey = (this.isRain && p.hasUmbrella) ? (p.umbCol || 'u') : '';
+      const cigKey = (hasCigarette && !umbKey) ? (p.puffGlow > 0 ? '2' : '1') : '0';
+      if (!p._pedSpriteId) {
+        p._pedSpriteId = `${p.isFemale ? 1 : 0}|${p.tall}|${p.hairCol}|${p.hairStyle}|${p.hatRoll < 0.14 ? 0 : (p.hatRoll < 0.62 ? 1 : (p.hatRoll < 0.90 ? 2 : 3))}|${p.hat}|${p.warmCoat}|${p.springCoat}|${p.summerTop}|${p.skirtCol}|${p.summerSkirtCol}|${p.pantsCol}|${p.summerPantsCol}|${p.hasBackpack ? 1 : 0}|${p.springSkirtRoll < 0.30 ? 0 : (p.springSkirtRoll < 0.45 ? 1 : 2)}|${p.summerSkirtRoll < 0.52 ? 0 : 1}`;
+      }
+      const key = `p|${p._pedSpriteId}|${dir}|${stepFrame}|${cigKey}|${umbKey}|${this.isPrecip ? 1 : 0}`;
+      const sp = this._getActorSpriteCached(key, 17, 22, 8, 20, (octx, ox, oy) => {
+        const proxy = Object.assign({}, p, {
+          _offscreenSprite: true,
+          x: ox,
+          y: oy,
+          dir,
+          danceSwayX: 0,
+          jumpOffsetY: 0,
+          mode: isSmokingPose ? 'smoking' : (isWaiting ? 'waitCrossTop' : 'walk'),
+          phase: stepFrame === 1 ? 1.57 : (stepFrame === -1 ? -1.57 : 0),
+          crossPaused: false,
+          isStandingStill: false,
+          dazeTimer: 0,
+          stunTimer: 0
+        });
+        this._renderStudentPersonPixels(octx, proxy);
+      });
+      ctx.drawImage(sp.canvas, x - sp.anchorX, y - sp.anchorY);
+      return;
+    }
+
+    this._renderStudentPersonPixels(ctx, p);
+  }
+
+  _renderStudentPersonPixels(ctx, p) {
+    this._ensurePersonTraits(p);
+
+    const isPanic = p.kind === 'panic' || p.mode === 'fleeing' || p.mode === 'panicRun';
 const x = Math.round(p.x + (isPanic ? 0 : (p.danceSwayX || 0)));
 const groundY = Math.round(p.y);
 const y = Math.round(p.y + (isPanic ? 0 : (p.jumpOffsetY || 0)));
@@ -84,7 +141,7 @@ const y = Math.round(p.y + (isPanic ? 0 : (p.jumpOffsetY || 0)));
     const s = (isSmokingPose || isWaiting || isStunned) ? 0 : Math.sin(p.phase);
 
     const isSideWalk = p.mode === 'sideWalkIn' || p.mode === 'sideWalkOut';
-    const inArchPassage = !isSideWalk && p.y < 265.5 && p.kind !== 'panic';
+    const inArchPassage = !p._offscreenSprite && !isSideWalk && p.y < 265.5 && p.kind !== 'panic';
     if (isSideWalk) {
       const depthT = Math.max(0, Math.min(1, (p.y - 246) / (NARROW_FRONT_WALK_Y - 246)));
       const pScale = 0.30 + 0.70 * Math.pow(depthT, 1.65);

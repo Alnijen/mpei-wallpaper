@@ -7,6 +7,7 @@ const WE_SNAPSHOT_KEY = 'mpei_we_last_props_v1';
 
 const weBridge = {
   scene: null,
+  isWallpaperEngine: Boolean(window.wallpaperRequestRandomFileForProperty || window.wallpaperRegisterAudioListener),
   paused: false,
   fpsLimit: 0,
   syncMode: 'mpei',
@@ -16,7 +17,6 @@ const weBridge = {
   customLat: '55.755',
   customLon: '37.708',
   pendingUserProps: null,
-  customMusicFiles: new Set(),
   initialSyncDone: false,
   rafId: null,
   lastTime: 0,
@@ -80,8 +80,6 @@ function applyWallpaperUserProperties(scene, properties) {
   }
   if (properties.we_sync_mode && properties.we_sync_mode.value !== undefined) {
     weBridge.syncMode = String(properties.we_sync_mode.value);
-  } else if (properties.we_realistic && properties.we_realistic.value !== undefined) {
-    weBridge.syncMode = Boolean(properties.we_realistic.value) ? 'mpei' : 'manual';
   }
   if (properties.we_season && properties.we_season.value !== undefined) {
     const raw = String(properties.we_season.value);
@@ -97,9 +95,6 @@ function applyWallpaperUserProperties(scene, properties) {
   }
   if (properties.we_weather && properties.we_weather.value !== undefined) {
     weBridge.manualWeather = String(properties.we_weather.value);
-  } else if (properties.we_precip && properties.we_precip.value !== undefined) {
-    const on = Boolean(properties.we_precip.value);
-    weBridge.manualWeather = on ? (weBridge.manualSeason === 2 ? 'snow' : 'rain') : 'clear';
   }
 
   // Фильтруем: при стартовом дампе применяем только те свойства, которые реально изменились
@@ -158,10 +153,10 @@ function applyWallpaperUserProperties(scene, properties) {
     scene.setCustomCoords(weBridge.customLat, weBridge.customLon);
   }
 
-  const syncModeChanged = Boolean(effectiveProps.we_sync_mode || effectiveProps.we_realistic);
+  const syncModeChanged = Boolean(effectiveProps.we_sync_mode);
   const seasonChanged = Boolean(effectiveProps.we_season);
   const timeModeChanged = Boolean(effectiveProps.we_time_mode);
-  const weatherChanged = Boolean(effectiveProps.we_weather || effectiveProps.we_precip);
+  const weatherChanged = Boolean(effectiveProps.we_weather);
 
   if (syncModeChanged) {
     if (weBridge.syncMode === 'mpei') {
@@ -252,6 +247,10 @@ window.wallpaperPropertyListener = {
   },
 
   applyGeneralProperties(properties) {
+    weBridge.isWallpaperEngine = true;
+    if (weBridge.scene && typeof weBridge.scene.setWallpaperEngineMode === 'function') {
+      weBridge.scene.setWallpaperEngineMode(true);
+    }
     if (properties && Number.isFinite(properties.fps)) {
       weBridge.fpsLimit = properties.fps > 0 ? Math.max(10, properties.fps) : 0;
     }
@@ -259,34 +258,14 @@ window.wallpaperPropertyListener = {
 
   applyUserProperties(properties) {
     if (!properties) return;
+    weBridge.isWallpaperEngine = true;
     if (weBridge.scene) {
+      if (typeof weBridge.scene.setWallpaperEngineMode === 'function') {
+        weBridge.scene.setWallpaperEngineMode(true);
+      }
       applyWallpaperUserProperties(weBridge.scene, properties);
     } else {
       weBridge.pendingUserProps = Object.assign(weBridge.pendingUserProps || {}, properties);
-    }
-  },
-
-  userDirectoryFilesAddedOrChanged(propertyName, changedFiles) {
-    if (propertyName !== 'we_custom_music_dir' || !Array.isArray(changedFiles)) return;
-    for (const f of changedFiles) {
-      if (typeof f === 'string' && f.length > 0) {
-        weBridge.customMusicFiles.add('file:///' + f);
-      }
-    }
-    if (weBridge.scene && typeof weBridge.scene.setWeCustomMusicUrls === 'function') {
-      weBridge.scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
-    }
-  },
-
-  userDirectoryFilesRemoved(propertyName, removedFiles) {
-    if (propertyName !== 'we_custom_music_dir' || !Array.isArray(removedFiles)) return;
-    for (const f of removedFiles) {
-      if (typeof f === 'string' && f.length > 0) {
-        weBridge.customMusicFiles.delete('file:///' + f);
-      }
-    }
-    if (weBridge.scene && typeof weBridge.scene.setWeCustomMusicUrls === 'function') {
-      weBridge.scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
     }
   }
 };
@@ -297,12 +276,12 @@ function initWallpaper() {
   window.__mpeiScene = scene;
   weBridge.scene = scene;
 
+  if (weBridge.isWallpaperEngine && typeof scene.setWallpaperEngineMode === 'function') {
+    scene.setWallpaperEngineMode(true);
+  }
   if (weBridge.pendingUserProps) {
     applyWallpaperUserProperties(scene, weBridge.pendingUserProps);
     weBridge.pendingUserProps = null;
-  }
-  if (weBridge.customMusicFiles.size > 0 && typeof scene.setWeCustomMusicUrls === 'function') {
-    scene.setWeCustomMusicUrls(Array.from(weBridge.customMusicFiles));
   }
   if (scene.audio && (weBridge.paused || isAndroidLiveWallpaper)) {
     scene.audio.setWallpaperPaused(true);
@@ -447,7 +426,21 @@ function initWallpaper() {
     weBridge.rafId = requestAnimationFrame(loop);
     lastLoopHeartbeat = now;
 
-    const dt = Math.min(0.05, Math.max(0, (now - weBridge.lastTime) / 1000));
+    // Строго соблюдаем лимит FPS из Wallpaper Engine (15/24/30/60 и др.) с фазовым аккумулятором
+    // (на 144/240 Гц даёт точные 60/30/15 FPS вместо просадки до делителя частоты экрана)
+    const targetFps = weBridge.fpsLimit > 0 ? weBridge.fpsLimit : 60;
+    const minFrameMs = 1000 / targetFps;
+    if (weBridge.lastFrameTime > 0) {
+      const elapsed = now - weBridge.lastFrameTime;
+      if (elapsed < (minFrameMs - 0.5)) {
+        return;
+      }
+      weBridge.lastFrameTime = elapsed > minFrameMs * 2 ? now : (weBridge.lastFrameTime + minFrameMs);
+    } else {
+      weBridge.lastFrameTime = now;
+    }
+
+    const dt = Math.min(0.12, Math.max(0, (now - weBridge.lastTime) / 1000));
     weBridge.lastTime = now;
     scene.update(dt);
     scene.render();
@@ -456,6 +449,7 @@ function initWallpaper() {
   weBridge.startLoop = () => {
     if (!weBridge.paused && weBridge.rafId === null) {
       weBridge.lastTime = performance.now();
+      weBridge.lastFrameTime = 0;
       lastLoopHeartbeat = weBridge.lastTime;
       weBridge.rafId = requestAnimationFrame(loop);
     }

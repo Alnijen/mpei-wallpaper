@@ -152,6 +152,9 @@
                 <input type="range" id="riderRange" class="paper-range" min="0" max="100" step="1" value="30">
                 <input type="number" id="riderInput" class="paper-num-input" min="0" max="100" step="1" value="30">
               </div>
+
+              <!-- Мягкий перезапуск всех актёров и кэшей сцены (без сброса настроек) -->
+              <button id="reloadSceneBtn" type="button" class="paper-btn" style="margin-top: 6px;">ПЕРЕЗАГРУЗИТЬ СЦЕНУ</button>
             </div>
 
             <!-- Вкладка 3: Музыка и звуки -->
@@ -194,14 +197,14 @@
                 </div>
                 <!-- Панель своего плейлиста (папка / файлы + список треков) -->
                 <div class="custom-playlist-box" id="customPlaylistBox" style="display: none;">
-                  <div class="custom-playlist-actions">
+                  <div class="custom-playlist-actions" id="customPlaylistActions">
                     <button type="button" class="env-chip" id="pickMusicFolderBtn">ПАПКА</button>
                     <button type="button" class="env-chip" id="pickMusicFilesBtn">ФАЙЛЫ</button>
                     <button type="button" class="env-chip" id="togglePlaylistBtn">СПИСОК (0)</button>
                   </div>
                   <input type="file" id="customFolderInput" webkitdirectory directory multiple accept="audio/*" style="display: none;">
                   <input type="file" id="customFilesInput" multiple accept="audio/*" style="display: none;">
-                  <div class="custom-playlist-hint" id="customPlaylistHint">Выбери папку/файлы здесь или в правой панели Wallpaper Engine («Своя музыка»).</div>
+                  <div class="custom-playlist-hint" id="customPlaylistHint">Выбери папку или аудиофайлы (.mp3, .wav, .ogg, .flac, .m4a).</div>
                   <div class="custom-playlist-drawer" id="customPlaylistDrawer" style="display: none;"></div>
                 </div>
                 <div class="slider-bar" style="margin-top: 4px; margin-bottom: 0;">
@@ -283,7 +286,7 @@
             <button id="closeSettingsBtn" type="button" class="paper-btn">СКРЫТЬ</button>
 
             <div class="author-edge">
-              <span>v1.4.0</span>
+              <span>v1.5.0</span>
               <span>автор: <strong style="color:#1c1e22;">Alnijen</strong></span>
             </div>
           </div>

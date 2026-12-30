@@ -68,13 +68,6 @@
         "value": 100,
         "editable": true
       },
-      "we_custom_music_dir": {
-        "order": 24,
-        "text": "Своя музыка (папка) / Custom Music Folder",
-        "type": "directory",
-        "mode": "fetchall",
-        "value": ""
-      },
       "we_bottom_offset": {
         "order": 4,
         "text": "Отступ снизу под панель задач (%) / Taskbar Offset (%)",

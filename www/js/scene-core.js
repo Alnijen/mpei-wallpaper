@@ -44,6 +44,7 @@ class MpeiDesktopWallpaper {
     this.riderSliderBar = document.getElementById('riderSliderBar');
     this.riderRange = document.getElementById('riderRange');
     this.riderInput = document.getElementById('riderInput');
+    this.reloadSceneBtn = document.getElementById('reloadSceneBtn');
 
     this.pedDensityPct = 50;
     this.smokerDensityPct = 50;
@@ -132,6 +133,10 @@ class MpeiDesktopWallpaper {
 
     this.time = 0;
     this.clouds = this._createClouds();
+    this.blizzardWindPos = 0;
+    this.blizzardWindCurr = 1;
+    this.blizzardWindTarget = 1;
+    this.blizzardWindTimer = 50 + Math.random() * 30;
 
     this.porticoWindows = this._createPorticoWindows();
     this.wingWindows = this._createWingWindows();
@@ -216,6 +221,7 @@ class MpeiDesktopWallpaper {
     this.musicSrcBtns = Array.from(document.querySelectorAll('[data-music-src]'));
     this.fmTrackGrid = document.getElementById('fmTrackGrid');
     this.customPlaylistBox = document.getElementById('customPlaylistBox');
+    this.customPlaylistActions = document.getElementById('customPlaylistActions');
     this.pickMusicFolderBtn = document.getElementById('pickMusicFolderBtn');
     this.pickMusicFilesBtn = document.getElementById('pickMusicFilesBtn');
     this.togglePlaylistBtn = document.getElementById('togglePlaylistBtn');
@@ -223,6 +229,7 @@ class MpeiDesktopWallpaper {
     this.customFilesInput = document.getElementById('customFilesInput');
     this.customPlaylistHint = document.getElementById('customPlaylistHint');
     this.customPlaylistDrawer = document.getElementById('customPlaylistDrawer');
+    this.isWallpaperEngine = Boolean(window.wallpaperRequestRandomFileForProperty || window.wallpaperRegisterAudioListener);
 
     this.unifiedMusicLabel = document.getElementById('unifiedMusicLabel');
     this.musicModeBtn = document.getElementById('musicModeBtn');
@@ -362,7 +369,9 @@ class MpeiDesktopWallpaper {
 
       if (this.unifiedMusicLabel) {
         if (isCustom) {
-          if (this.customTracks.length === 0) {
+          if (this.isWallpaperEngine) {
+            this.unifiedMusicLabel.textContent = 'СВОЙ ПЛЕЙЛИСТ: НЕДОСТУПЕН В WE';
+          } else if (this.customTracks.length === 0) {
             this.unifiedMusicLabel.textContent = 'СВОЙ ПЛЕЙЛИСТ: ПУСТО';
           } else if (!customOn) {
             this.unifiedMusicLabel.textContent = 'СВОЙ ПЛЕЙЛИСТ: СТОП';
@@ -390,17 +399,26 @@ class MpeiDesktopWallpaper {
       if (this._updateMusicSeekDisplay) {
         this._updateMusicSeekDisplay(true);
       }
+      if (this.customPlaylistActions) {
+        this.customPlaylistActions.style.display = this.isWallpaperEngine ? 'none' : 'flex';
+      }
       if (this.togglePlaylistBtn) {
         this.togglePlaylistBtn.textContent = `СПИСОК (${this.customTracks.length})`;
         this.togglePlaylistBtn.classList.toggle('is-active', this.customPlaylistOpen);
       }
       if (this.customPlaylistDrawer) {
-        this.customPlaylistDrawer.style.display = this.customPlaylistOpen ? 'block' : 'none';
+        this.customPlaylistDrawer.style.display = (!this.isWallpaperEngine && this.customPlaylistOpen) ? 'block' : 'none';
       }
       if (this.customPlaylistHint) {
-        this.customPlaylistHint.style.display = this.customTracks.length === 0 ? 'block' : 'none';
+        if (this.isWallpaperEngine) {
+          this.customPlaylistHint.textContent = 'Wallpaper Engine не даёт читать локальные MP3 с диска — свой плейлист работает в версиях EXE, HTML и Android. В WE доступны 14 встроенных FM-треков.';
+          this.customPlaylistHint.style.display = 'block';
+        } else {
+          this.customPlaylistHint.textContent = 'Выбери папку или аудиофайлы (.mp3, .wav, .ogg, .flac, .m4a).';
+          this.customPlaylistHint.style.display = this.customTracks.length === 0 ? 'block' : 'none';
+        }
       }
-      if (this.customPlaylistOpen) {
+      if (!this.isWallpaperEngine && this.customPlaylistOpen) {
         this._renderCustomPlaylistDrawer();
       }
       if (this.sfxStateLabel) {
@@ -679,6 +697,13 @@ class MpeiDesktopWallpaper {
     this.musicSource = 'custom';
     this.customPlaylistOpen = true;
     this.playCustomTrack(0);
+  }
+
+  setWallpaperEngineMode(enabled) {
+    const next = Boolean(enabled);
+    if (this.isWallpaperEngine === next) return;
+    this.isWallpaperEngine = next;
+    if (this._syncMusicUI) this._syncMusicUI();
   }
 
   setWeCustomMusicUrls(urls) {
@@ -1171,13 +1196,15 @@ class MpeiDesktopWallpaper {
         wingSilMax: 5,
         porticoSilMax: 3,
         porticoSilInterval: 1.0,
-        resLitRatio: 0.50,
-        shopLitRatio: 0.80,
-        archEnterBias: 1.0,
-        archExitBias: 1.0,
+        resLitRatio: this.isNight ? 0.15 : 0.50,
+        shopLitRatio: this.isNight ? 0.0 : 0.80,
+        archEnterBias: this.isNight ? 0.0 : 1.0,
+        archExitBias: this.isNight ? 0.0 : 1.0,
+        mpeiOpen: !this.isNight,
+        isQuietNight: false,
         pedSpeedBoost: 1.0,
-        allowCartGroup: true,
-        allowPinkGirl: true,
+        allowCartGroup: !this.isNight,
+        allowPinkGirl: !this.isNight,
         isDeepNight: false,
         isSunday: false
       };
@@ -1185,9 +1212,9 @@ class MpeiDesktopWallpaper {
 
     let mins, dayOfWeek;
     if (!this.dayTimeAuto) {
-      // Ручной выбор День/Ночь: фиксированный дневной или ночной профиль
+      // Ручной выбор День/Ночь: фиксированный дневной (13:20) или тихий ночной профиль (02:30, без автобусов/трамваев)
       dayOfWeek = 3; // типовой будний день (среда)
-      mins = this.isNight ? (0 * 60 + 35) : (13 * 60 + 20);
+      mins = this.isNight ? (2 * 60 + 30) : (13 * 60 + 20);
     } else {
       const loc = this.getLocationDate();
       dayOfWeek = loc.dayOfWeek;
@@ -1203,6 +1230,7 @@ class MpeiDesktopWallpaper {
     const isSaturday = dayOfWeek === 6;
     const isWeekend = isSunday || isSaturday;
     const isDeepNight = mins >= 30 && mins < 350; // 00:30 – 05:50
+    const isQuietNight = isDeepNight || mins < 360 || mins >= 1380; // 23:00 – 06:00 (тихая ночь: макс 1–2 человека и 1–2 машины)
 
     // 1. Точное расписание общественного транспорта (будни и выходные)
     // Будни: автобусы 05:51–01:53, трамваи 05:53–01:17
@@ -1448,28 +1476,32 @@ class MpeiDesktopWallpaper {
     }
 
     // 9. Жилые дома (ЖК «Лефортово Парк» и дом № 19) и витрины 1-го этажа
+    // Ночью в жилых домах горит в ~3 раза меньше окон, а 1-е этажи (магазины) не горят
     const resLitRatio = this._interpDayCurve([
-      [0,    0.26],
-      [90,   0.15],
-      [270,  0.12],
-      [390,  0.42],
-      [480,  0.52],
-      [600,  0.30],
-      [960,  0.35],
-      [1080, 0.78], // 18:00 возвращаются домой
-      [1230, 0.86], // 20:30 пик домашнего уюта
-      [1350, 0.58], // 22:30
-      [1410, 0.34]
+      [0,    0.09],
+      [90,   0.05],
+      [270,  0.04],
+      [390,  0.18],
+      [480,  0.42],
+      [600,  0.26],
+      [960,  0.32],
+      [1080, 0.56], // 18:00 возвращаются домой
+      [1230, 0.62], // 20:30 пик домашнего уюта
+      [1320, 0.24], // 22:00
+      [1380, 0.14], // 23:00
+      [1420, 0.10]
     ], mins);
-    const shopLitRatio = (mins >= 450 && mins <= 1365) ? 0.84 : 0.22; // 07:30–22:45 витрины горят
+    const shopLitRatio = (!this.isNight && mins >= 480 && mins < 1320) ? 0.84 : 0.0; // Магазины 1-го этажа ночью выключены
 
-    // 10. Поток в арки / из арок МЭИ и скорость бегущих к началу пары (корпус открыт 08:00–22:00)
+    // 10. Поток в арки / из арок МЭИ и скорость бегущих к началу пары (корпус открыт строго 08:00–22:00)
+    const mpeiOpen = mins >= 480 && mins < 1320; // МЭИ работает с 08:00 до 22:00
     let archEnterBias = 1.0;
     let archExitBias = 1.0;
     let pedSpeedBoost = 1.0;
-    if (mins < 475 || mins >= 1330) {
-      archEnterBias = 0.02;
-      archExitBias = 0.02;
+    if (!mpeiOpen) {
+      // После закрытия МЭИ (22:00–08:00) люди не заходят в корпус и не выходят из него
+      archEnterBias = 0.0;
+      archExitBias = 0.0;
     } else if (isSunday) {
       archEnterBias = 0.28;
       archExitBias = 0.28;
@@ -1479,7 +1511,6 @@ class MpeiDesktopWallpaper {
       pedSpeedBoost = 1.0 + rushIn * 0.18 + rushOut * 0.08 + lunchBreak * 0.06;
     }
 
-    const mpeiOpen = mins >= 480 && mins < 1320; // МЭИ работает с 08:00 до 22:00
     const allowPinkGirl = mpeiOpen;
     const allowCartGroup = !isSunday && mpeiOpen;
 
@@ -1487,6 +1518,8 @@ class MpeiDesktopWallpaper {
       enabled: true,
       mins,
       dayOfWeek,
+      mpeiOpen,
+      isQuietNight,
       pedMult,
       carMult,
       smokerMult,
@@ -1521,7 +1554,11 @@ class MpeiDesktopWallpaper {
     if (this.maxPeds <= 0) return 0;
     const r = this.getLivingRhythm();
     if (!r.enabled) return this.maxPeds;
-    const minFloor = Math.min(this.maxPeds, 3);
+    if (r.isQuietNight) {
+      // Тихой ночью на сцене максимум 1–2 человека
+      return Math.min(this.maxPeds, 2);
+    }
+    const minFloor = Math.min(this.maxPeds, 2);
     return Math.min(this.maxPeds, Math.max(minFloor, Math.round(this.maxPeds * r.pedMult)));
   }
 
@@ -1529,6 +1566,10 @@ class MpeiDesktopWallpaper {
     if (this.maxCarsPerDir <= 0) return 0;
     const r = this.getLivingRhythm();
     if (!r.enabled) return this.maxCarsPerDir;
+    if (r.isQuietNight) {
+      // Тихой ночью максимум 1–2 машины на всей сцене
+      return Math.min(this.maxCarsPerDir, 1);
+    }
     const minFloor = Math.min(this.maxCarsPerDir, 1);
     return Math.min(this.maxCarsPerDir, Math.max(minFloor, Math.round(this.maxCarsPerDir * r.carMult)));
   }
@@ -1888,6 +1929,10 @@ class MpeiDesktopWallpaper {
 
     if (this.clouds && (prevW !== this.viewW || prevPadY !== this.padY)) {
       this.clouds = this._createClouds();
+    this.blizzardWindPos = 0;
+    this.blizzardWindCurr = 1;
+    this.blizzardWindTarget = 1;
+    this.blizzardWindTimer = 50 + Math.random() * 30;
     }
   }
 
@@ -2580,6 +2625,13 @@ class MpeiDesktopWallpaper {
     bindRangeNumberPair(this.carRange, this.carInput, 0, 100, false, (v) => this.setCarDensityPct(v));
     bindRangeNumberPair(this.riderRange, this.riderInput, 0, 100, false, (v) => this.setRiderDensityPct(v));
 
+    if (this.reloadSceneBtn) {
+      this.reloadSceneBtn.addEventListener('click', () => {
+        this.reloadScene();
+        if (this.audio) this.audio.playUiClick();
+      });
+    }
+
     window.addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT') return;
       if (e.repeat) return;
@@ -2887,6 +2939,54 @@ class MpeiDesktopWallpaper {
     return c;
   }
 
+  reloadScene() {
+    this._rhythmCacheKey = '';
+    this._clockCacheKey = '';
+    this._facadeLayerDirty = true;
+    this._spriteCacheEnv = '';
+    this._actorCacheEnv = '';
+    this._updateAutoTimeAndSeason(false);
+
+    // Сбрасываем динамических актёров, эффекты и пасхалки без потери настроек и музыки
+    this.people = [];
+    this.cars = [];
+    this.sideCars = [];
+    this.distantCars = [];
+    this.tram = null;
+    this.puffs = [];
+    this.droppedVehicles = [];
+    this.silhouettes = [];
+    this.pedLightGreen = false;
+    this.pedLightTimer = 7.0;
+    this.lightningFlash = 0;
+    this.nextLightningTimer = 11 + Math.random() * 12;
+    this.nextSmokerWaveTimer = 10 + Math.random() * 14;
+    this.roofFall = { active: false, fallen: false, vy: 0, offsetY: 0, shakeTimer: 0 };
+    if (this.pinkGirl) {
+      this.pinkGirl.jumpY = 0;
+      this.pinkGirl.jumpVy = 0;
+      this.pinkGirl.squeakTimer = 0;
+    }
+    this.cartGroup = null;
+    this.cartGroupTimer = 18 + Math.random() * 22;
+
+    this.clouds = this._createClouds();
+    this.blizzardWindPos = 0;
+    this.blizzardWindCurr = 1;
+    this.blizzardWindTarget = 1;
+    this.blizzardWindTimer = 50 + Math.random() * 30;
+    this._applyInitialWindowsForRhythm();
+    this._seedInitialCrowd();
+    this._seedInitialTraffic();
+
+    if (this.needsOpenMeteo()) {
+      this._fetchRealWeather(true);
+    }
+    this.skyOverscan = this._getSkyCanvas();
+    this._syncEnvUI();
+    this.render();
+  }
+
   _seedInitialCrowd() {
     const rhythm = this.getLivingRhythm();
     this.tramSpawnTimer = rhythm.allowTram ? 1.4 : 45;
@@ -2896,7 +2996,7 @@ class MpeiDesktopWallpaper {
     const hasTransit = rhythm.allowBus || rhythm.allowTram;
     const topWaiters = hasTransit ? Math.min(3, Math.floor(startCount * 0.18)) : 0;
     const botWaiters = hasTransit ? Math.min(3, Math.floor(startCount * 0.18)) : 0;
-    const archEnterProb = Math.min(0.75, 0.45 * rhythm.archEnterBias);
+    const archEnterProb = rhythm.mpeiOpen ? Math.min(0.75, 0.45 * rhythm.archEnterBias) : 0;
 
     for (let i = 0; i < startCount; i++) {
       if (i < topWaiters) {
@@ -2948,11 +3048,12 @@ class MpeiDesktopWallpaper {
         : (Math.random() < 0.5
           ? (LEFT_LAWN_X1 + 6 + Math.random() * (175 - LEFT_LAWN_X1))
           : (465 + Math.random() * (RIGHT_LAWN_X2 - 471)));
-      const walkY = SIDEWALK_MIN_Y + Math.floor(Math.random() * (SIDEWALK_MAX_Y - SIDEWALK_MIN_Y));
-      const y = onPlaza ? walkY : NARROW_FRONT_WALK_Y;
-
       const willCross = i % 5 === 0;
       const enterArch = !willCross && Math.random() < archEnterProb;
+      const walkY = enterArch
+        ? (SIDEWALK_MIN_Y + Math.floor(Math.random() * (SIDEWALK_MAX_Y - SIDEWALK_MIN_Y)))
+        : (287.2 + Math.random() * 3.3);
+      const y = onPlaza ? walkY : NARROW_FRONT_WALK_Y;
       const exitDir = (!willCross && !enterArch) ? (Math.random() < 0.5 ? -1 : 1) : 0;
       const targetX = willCross
         ? (CROSSWALK_X1 + 3 + Math.random() * (CROSSWALK_X2 - CROSSWALK_X1 - 6))
@@ -2986,6 +3087,14 @@ class MpeiDesktopWallpaper {
         : this._makeCar(1, 280, 1),
       this._makeCar(1,  490, 0)
     ];
+    if (rhythm.isQuietNight) {
+      const capTotal = effMaxCars > 0 ? Math.min(2, effMaxCars * 2) : 0;
+      this.cars = capTotal > 0 ? [this._makeCar(-1, 460, 0), this._makeCar(1, 160, 1)].slice(0, capTotal) : [];
+      this.sideCars = [];
+      this.distantCars = [];
+      return;
+    }
+
     if (effMaxCars < 3) {
       this.cars = this.cars.filter(c => c.dir === -1).slice(0, effMaxCars)
         .concat(this.cars.filter(c => c.dir === 1).slice(0, effMaxCars));
@@ -3444,6 +3553,13 @@ class MpeiDesktopWallpaper {
     return 364.8 + Math.random() * 3.0;
   }
 
+  _getBadWeatherTaxiFactor() {
+    if (this.isStorm || this.isBlizzard) return 1.0;
+    if (this.isRain) return 0.75;
+    if (this.isSnow || this.isFog) return 0.35;
+    return 0.0;
+  }
+
   _pickStopWaitSpot(side = 'top') {
     const zones = side === 'bot'
       ? [[265, 293], [304, 334], [341, 349]]
@@ -3463,14 +3579,25 @@ class MpeiDesktopWallpaper {
       if (!crowded) break;
     }
     const rhythm = this.getLivingRhythm();
+    const badWeatherTaxi = this._getBadWeatherTaxiFactor();
     let transitTarget = 'any';
     if (rhythm.allowBus && rhythm.allowTram) {
+      const taxiShare = 0.14 + 0.40 * badWeatherTaxi; // 14% в ясную погоду, до 54% в грозу/метель
       const r = Math.random();
-      transitTarget = r < 0.42 ? 'tram' : (r < 0.80 ? 'bus' : 'any');
+      if (r < taxiShare) {
+        transitTarget = 'taxi';
+      } else {
+        const rem = (r - taxiShare) / Math.max(0.01, 1 - taxiShare);
+        transitTarget = rem < 0.42 ? 'tram' : (rem < 0.82 ? 'bus' : 'any');
+      }
     } else if (rhythm.allowBus) {
-      transitTarget = 'bus';
+      const taxiShare = 0.20 + 0.38 * badWeatherTaxi;
+      transitTarget = Math.random() < taxiShare ? 'taxi' : 'bus';
     } else if (rhythm.allowTram) {
-      transitTarget = 'tram';
+      const taxiShare = 0.20 + 0.38 * badWeatherTaxi;
+      transitTarget = Math.random() < taxiShare ? 'taxi' : 'tram';
+    } else {
+      transitTarget = 'taxi';
     }
     const botStopY = this.padBot >= 4
       ? (363.2 + Math.random() * 1.4)
@@ -3587,7 +3714,7 @@ class MpeiDesktopWallpaper {
     return false;
   }
 
-  _isMergeSlotClear(dir, spawnX, lane, newW) {
+  _isMergeSlotClear(dir, spawnX, lane, newW, ignoreStoppedRear = false) {
     const newHalf = newW / 2;
     const newLeft = spawnX - newHalf;
     const newRight = spawnX + newHalf;
@@ -3597,8 +3724,10 @@ class MpeiDesktopWallpaper {
       const cRight = c.x + c.w / 2;
       // Асимметричный зазор: сзади достаточно 2px (уступающая машина стоит за стоп-линией), спереди — 10px до бампера
       if (dir === 1) {
+        if (ignoreStoppedRear && c.speed < 2 && cRight <= newLeft + 4) continue;
         if (cRight > newLeft - 2 && cLeft < newRight + 10) return false;
       } else {
+        if (ignoreStoppedRear && c.speed < 2 && cLeft >= newRight - 4) continue;
         if (cLeft < newRight + 2 && cRight > newLeft - 10) return false;
       }
     }
@@ -3606,6 +3735,8 @@ class MpeiDesktopWallpaper {
   }
 
   _isMainRoadCrossingClear(roadCx, needUpper, needTram, needLower, mergeDir = 0, targetLane = 0) {
+    const crossAll = needUpper && needLower;
+    const farLookahead = crossAll ? 126 : 82;
     if (needTram && this.tram) {
       const tr = this.tram;
       const trHalf = tr.w / 2;
@@ -3621,12 +3752,12 @@ class MpeiDesktopWallpaper {
       if (needUpper && c.dir === -1) {
         // Пропускаем дальнюю полосу только если сливаемся в ближнюю (lane 0); если пересекаем к lane 1 — проверяем ОБЕ полосы
         if (mergeDir === -1 && targetLane === 0 && c.lane !== 0) continue;
-        if (c.x + half > roadCx - 30 && c.x - half < roadCx + 82) return false;
+        if (c.x + half > roadCx - 30 && c.x - half < roadCx + farLookahead) return false;
       }
       if (needLower && c.dir === 1) {
         // Курьеры сливаются в крайнюю нижнюю полосу (lane 1), поэтому ОБЯЗАТЕЛЬНО проверяем и внутреннюю нижнюю полосу (lane 0)!
         if (mergeDir === 1 && targetLane === 0 && c.lane !== 0) continue;
-        if (c.x - half < roadCx + 30 && c.x + half > roadCx - 82) return false;
+        if (c.x - half < roadCx + 30 && c.x + half > roadCx - farLookahead) return false;
       }
     }
     return true;
@@ -3640,8 +3771,9 @@ class MpeiDesktopWallpaper {
     const rightCorridorR = 756;
 
     // 1. Спавн машин на дальней двухсторонней улице (Энергетическая ул.) слева и справа
+    const rhythmSide = this.getLivingRhythm();
     const effMaxCarsSide = this._getEffectiveMaxCars();
-    if (effMaxCarsSide > 0) {
+    if (effMaxCarsSide > 0 && !rhythmSide.isQuietNight) {
       const rateScale = 10 / Math.max(2, effMaxCarsSide);
 
       this.distantSpawnLeftTimer -= dt;
@@ -3879,9 +4011,21 @@ class MpeiDesktopWallpaper {
         }
 
         // Перед самым вливанием в полосу проверяем, не занята ли точка поворота проезжающей машиной
+        let chosenLane = targetLane;
+        let chosenMergeY = mergeY;
         if (sc.committedMerge && sc.y >= mergeY - 6) {
-          const slotFree = this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW);
-          if (!slotFree) {
+          const ignoreRear = (sc.mergeWaitTimer || 0) > 1.0;
+          let slotFree = this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW, ignoreRear);
+          if (!slotFree && !isSideCourier && (sc.mergeWaitTimer || 0) > 0.55) {
+            const altLane = targetLane === 0 ? 1 : 0;
+            if (this._isMergeSlotClear(sc.mergeDir, spawnX, altLane, sc.origW, ignoreRear)) {
+              chosenLane = altLane;
+              chosenMergeY = sc.mergeDir === -1 ? UPPER_LANE_YS[altLane] : LOWER_LANE_YS[altLane];
+              slotFree = true;
+            }
+          }
+          if (!slotFree && (sc.mergeWaitTimer || 0) < 2.2) {
+            sc.mergeWaitTimer = (sc.mergeWaitTimer || 0) + dt;
             mustStop = true;
             sc.speed = 0;
             sc.y = Math.min(sc.y, mergeY - 3);
@@ -3894,8 +4038,9 @@ class MpeiDesktopWallpaper {
         else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y += sc.speed * dt;
 
-        if (sc.committedMerge && sc.y >= mergeY && this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW)) {
-          const merged = this._makeCar(sc.mergeDir, spawnX, targetLane, false, {
+        const forceLeftMerge = (sc.mergeWaitTimer || 0) >= 2.2;
+        if (sc.committedMerge && sc.y >= chosenMergeY && (forceLeftMerge || this._isMergeSlotClear(sc.mergeDir, spawnX, chosenLane, sc.origW, (sc.mergeWaitTimer || 0) > 1.0))) {
+          const merged = this._makeCar(sc.mergeDir, spawnX, chosenLane, false, {
             pal: sc.pal, w: sc.origW, h: sc.origH
           });
           merged.willTurnRightSide = !isSideCourier && (sc.mergeDir === 1) && (Math.random() < 0.20);
@@ -3985,10 +4130,22 @@ class MpeiDesktopWallpaper {
             }
           }
         }
-        // Перед самим вливанием проверяем свободный слот в целевой полосе
+        // Перед самим вливанием проверяем свободный слот в целевой полосе (и не допускаем взаимного тупика с уступающими машинами)
+        let chosenLane = targetLane;
+        let chosenMergeY = mergeY;
         if (sc.committedMerge && sc.y <= mergeY + 6) {
-          const slotFree = this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW);
-          if (!slotFree) {
+          const ignoreRear = (sc.mergeWaitTimer || 0) > 1.0;
+          let slotFree = this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW, ignoreRear);
+          if (!slotFree && !isSideCourier && (sc.mergeWaitTimer || 0) > 0.55) {
+            const altLane = targetLane === 1 ? 0 : 1;
+            if (this._isMergeSlotClear(sc.mergeDir, spawnX, altLane, sc.origW, ignoreRear)) {
+              chosenLane = altLane;
+              chosenMergeY = sc.mergeDir === 1 ? LOWER_LANE_YS[altLane] : UPPER_LANE_YS[altLane];
+              slotFree = true;
+            }
+          }
+          if (!slotFree && (sc.mergeWaitTimer || 0) < 2.2) {
+            sc.mergeWaitTimer = (sc.mergeWaitTimer || 0) + dt;
             mustStop = true;
             sc.speed = 0;
             sc.y = Math.max(sc.y, mergeY + 3);
@@ -4001,8 +4158,9 @@ class MpeiDesktopWallpaper {
         else sc.speed = Math.min(targetSp, sc.speed + 55 * dt);
         sc.y -= sc.speed * dt;
 
-        if (sc.committedMerge && sc.y <= mergeY && this._isMergeSlotClear(sc.mergeDir, spawnX, targetLane, sc.origW)) {
-          const merged = this._makeCar(sc.mergeDir, spawnX, targetLane, false, {
+        const forceBotMerge = (sc.mergeWaitTimer || 0) >= 2.2;
+        if (sc.committedMerge && sc.y <= chosenMergeY && (forceBotMerge || this._isMergeSlotClear(sc.mergeDir, spawnX, chosenLane, sc.origW, (sc.mergeWaitTimer || 0) > 1.0))) {
+          const merged = this._makeCar(sc.mergeDir, spawnX, chosenLane, false, {
             pal: sc.pal, w: sc.origW, h: sc.origH
           });
           merged.willTurnBottomSide = false;
@@ -4091,6 +4249,56 @@ class MpeiDesktopWallpaper {
     }
   }
 
+  _isAdjacentLaneSafeByPdd(car, targetLane) {
+    if (targetLane !== 0 && targetLane !== 1) return false;
+    const dir = car.dir;
+    const carHalf = car.w / 2;
+    const carFront = dir === 1 ? (car.x + carHalf) : (car.x - carHalf);
+    const carBack = dir === 1 ? (car.x - carHalf) : (car.x + carHalf);
+
+    // Не перестраиваемся вблизи пешеходного перехода и выездов со второстепенных улиц
+    if (car.x > CROSSWALK_X1 - 36 && car.x < CROSSWALK_X2 + 36) return false;
+    if (Math.abs(car.x - LEFT_SIDE_ROAD_CX) < 34 || Math.abs(car.x - RIGHT_SIDE_ROAD_CX) < 34) return false;
+    if (this.padBot >= 3 && Math.abs(car.x - BOT_SIDE_ROAD_CX) < 34) return false;
+    for (const sc of this.sideCars) {
+      if (Math.abs(sc.x - car.x) < 62 && sc.y >= 285 && sc.y <= 372) return false;
+    }
+
+    for (const other of this.cars) {
+      if (other === car || other.dir !== dir) continue;
+      const occupiesTarget = other.lane === targetLane ||
+        (other.laneChange && (other.laneChange.toLane === targetLane || other.laneChange.fromLane === targetLane));
+      if (!occupiesTarget) continue;
+
+      const oHalf = other.w / 2;
+      const oFront = dir === 1 ? (other.x + oHalf) : (other.x - oHalf);
+      const oBack = dir === 1 ? (other.x - oHalf) : (other.x + oHalf);
+
+      const isAhead = dir === 1 ? (other.x >= car.x) : (other.x <= car.x);
+      if (isAhead) {
+        const frontGap = dir === 1 ? (oBack - carFront) : (carFront - oBack);
+        const needFront = other.speed < car.speed ? 46 : 36;
+        if (frontGap < needFront) return false;
+      } else {
+        // ПДД: транспорт, едущий прямо по соседней полосе, имеет приоритет!
+        const rearGap = dir === 1 ? (carBack - oFront) : (oFront - carBack);
+        const closingSp = Math.max(0, other.speed - car.speed);
+        const isEmerg = other.pal && (other.pal.isAmbulance || other.pal.isFireTruck || other.pal.isSkSedan || other.pal.isSkVan);
+        const needRear = isEmerg ? 110 : (48 + closingSp * 0.85);
+        if (rearGap < needRear) return false;
+      }
+    }
+    return true;
+  }
+
+  _makeTaxiSpec() {
+    return {
+      pal: { body: '#eab308', roof: '#fde047', dark: '#854d0e', isTaxi: true, bodyType: Math.random() < 0.72 ? 'sedan' : 'wagon' },
+      w: 42,
+      h: 16
+    };
+  }
+
   _updateTrafficAndLight(dt) {
     this._updateSideAndDistantTraffic(dt);
     this.pedLightTimer -= dt;
@@ -4116,7 +4324,8 @@ class MpeiDesktopWallpaper {
     this.carSpawnUpperTimer -= dt;
     if (this.carSpawnUpperTimer <= 0) {
       const upperCars = this.cars.filter(c => c.dir === -1);
-      if (upperCars.length < effMaxCars) {
+      const underNightTotal = !rhythm.isQuietNight || this.cars.length < 2;
+      if (upperCars.length < effMaxCars && underNightTotal) {
         const freeLanes = [0, 1].filter(ln => {
           const rightmost = upperCars
             .filter(c => c.lane === ln)
@@ -4124,22 +4333,30 @@ class MpeiDesktopWallpaper {
           return rightmost < W + this.padX - 28;
         });
         if (freeLanes.length > 0) {
+          const taxiBoost = this._getBadWeatherTaxiFactor();
+          const anyTaxiWait = taxiBoost > 0.5 ? 1.5 : (taxiBoost > 0 ? 2.8 : 4.0);
+          const hasTopTaxiWaiter = this.people.some(p => p.mode === 'waitTransit' && (p.transitTarget === 'taxi' || (p.transitTarget === 'any' && (p.waitTime || 0) > anyTaxiWait)) && !p.claimedByTaxi);
           const canSpawnBus = rhythm.allowBus && freeLanes.includes(0) && !upperCars.some(c => c.pal.isBus) && Math.random() < 0.32;
           if (canSpawnBus) {
             this.cars.push(this._makeCar(-1, null, 0, true));
+          } else if (hasTopTaxiWaiter && freeLanes.includes(0) && !upperCars.some(c => c.pal.isTaxi) && Math.random() < (0.48 + 0.24 * taxiBoost)) {
+            this.cars.push(this._makeCar(-1, null, 0, false, this._makeTaxiSpec()));
           } else {
             const ln = freeLanes[Math.floor(Math.random() * freeLanes.length)];
             this.cars.push(this._makeCar(-1, null, ln));
           }
         }
       }
-      this.carSpawnUpperTimer = Math.max(0.45, (1.3 + Math.random() * 1.8) * (10 / Math.max(2, effMaxCars)));
+      this.carSpawnUpperTimer = rhythm.isQuietNight
+        ? (4.8 + Math.random() * 5.2)
+        : Math.max(0.45, (1.3 + Math.random() * 1.8) * (10 / Math.max(2, effMaxCars)));
     }
 
     this.carSpawnLowerTimer -= dt;
     if (this.carSpawnLowerTimer <= 0) {
       const lowerCars = this.cars.filter(c => c.dir === 1);
-      if (lowerCars.length < effMaxCars) {
+      const underNightTotal = !rhythm.isQuietNight || this.cars.length < 2;
+      if (lowerCars.length < effMaxCars && underNightTotal) {
         const freeLanes = [0, 1].filter(ln => {
           const leftmost = lowerCars
             .filter(c => c.lane === ln)
@@ -4147,16 +4364,23 @@ class MpeiDesktopWallpaper {
           return leftmost > -this.padX + 28;
         });
         if (freeLanes.length > 0) {
+          const taxiBoost = this._getBadWeatherTaxiFactor();
+          const anyTaxiWait = taxiBoost > 0.5 ? 1.5 : (taxiBoost > 0 ? 2.8 : 4.0);
+          const hasBotTaxiWaiter = this.people.some(p => p.mode === 'waitTransitBot' && (p.transitTarget === 'taxi' || (p.transitTarget === 'any' && (p.waitTime || 0) > anyTaxiWait)) && !p.claimedByTaxi);
           const canSpawnBus = rhythm.allowBus && freeLanes.includes(1) && !lowerCars.some(c => c.pal.isBus) && Math.random() < 0.32;
           if (canSpawnBus) {
             this.cars.push(this._makeCar(1, null, 1, true));
+          } else if (hasBotTaxiWaiter && freeLanes.includes(1) && !lowerCars.some(c => c.pal.isTaxi) && Math.random() < (0.48 + 0.24 * taxiBoost)) {
+            this.cars.push(this._makeCar(1, null, 1, false, this._makeTaxiSpec()));
           } else {
             const ln = freeLanes[Math.floor(Math.random() * freeLanes.length)];
             this.cars.push(this._makeCar(1, null, ln));
           }
         }
       }
-      this.carSpawnLowerTimer = Math.max(0.45, (1.4 + Math.random() * 1.9) * (10 / Math.max(2, effMaxCars)));
+      this.carSpawnLowerTimer = rhythm.isQuietNight
+        ? (5.2 + Math.random() * 5.6)
+        : Math.max(0.45, (1.4 + Math.random() * 1.9) * (10 / Math.max(2, effMaxCars)));
     }
 
     const tramRightGuard = TRAM_MID_STOP_X + 68;
@@ -4166,14 +4390,24 @@ class MpeiDesktopWallpaper {
       const car = this.cars[i];
       let mustStop = false;
       let targetSpeed = car.maxSpeed;
+      let leadCarRef = null;
+      let leadGapRef = Infinity;
+      if (car.laneChangeCooldown > 0) car.laneChangeCooldown = Math.max(0, car.laneChangeCooldown - dt);
+
+      const sharesLaneWith = (other, ln) => (
+        other.lane === ln ||
+        (other.laneChange && other.laneChange.phase === 'moving' &&
+          (other.laneChange.fromLane === ln || other.laneChange.toLane === ln))
+      );
 
       if (car.dir === -1) {
         const frontX = car.x - car.w / 2;
-        // Уступаем машинам с второстепенных улиц, пересекающим верхнюю дорогу (останавливаемся строго ДО зоны разворота sc, чтобы не блокировать вливание)
+        // Уступаем машинам с второстепенных улиц, пересекающим верхнюю дорогу (зазор по ширине sc, чтобы не перекрывать слот вливания)
         for (const sc of this.sideCars) {
-          if (sc.y >= 290 && sc.y <= 322 && frontX >= sc.x + 18 && frontX - sc.x < 50) {
+          const stopLine = sc.x + Math.max(26, Math.ceil((sc.origW || 44) / 2) + 4);
+          if (sc.y >= 290 && sc.y <= 325 && frontX >= stopLine - 6 && frontX < stopLine + 34) {
             mustStop = true;
-            if (frontX - sc.x < 26) car.speed = 0;
+            if (frontX <= stopLine + 4) car.speed = 0;
             break;
           }
         }
@@ -4267,14 +4501,20 @@ class MpeiDesktopWallpaper {
         }
         let minGap = Infinity;
         let leadCar = null;
+        const checkLanes = (car.laneChange && car.laneChange.phase === 'moving')
+          ? [car.laneChange.fromLane, car.laneChange.toLane]
+          : [car.lane];
         for (const other of this.cars) {
-          if (other === car || other.dir !== -1 || other.lane !== car.lane || other.x >= car.x) continue;
+          if (other === car || other.dir !== -1 || other.x >= car.x) continue;
+          if (!checkLanes.some(ln => sharesLaneWith(other, ln))) continue;
           const gap = frontX - (other.x + other.w / 2);
           if (gap < minGap) {
             minGap = gap;
             leadCar = other;
           }
         }
+        leadCarRef = leadCar;
+        leadGapRef = minGap;
         if (leadCar && minGap < 48) {
           if (minGap < 12) {
             mustStop = true;
@@ -4292,11 +4532,12 @@ class MpeiDesktopWallpaper {
         }
       } else {
         const frontX = car.x + car.w / 2;
-        // Уступаем машинам с левой улицы, выезжающим на нижнюю дорогу (останавливаемся строго ДО заднего бампера вливающейся машины; кто уже внутри — проезжает)
+        // Уступаем машинам со второстепенных улиц, выезжающим на нижнюю дорогу (зазор по ширине sc, чтобы не блокировать вливание)
         for (const sc of this.sideCars) {
-          if (sc.y >= 326 && sc.y <= 360 && frontX <= sc.x - 24 && sc.x - frontX < 58) {
+          const stopLine = sc.x - Math.max(26, Math.ceil((sc.origW || 44) / 2) + 4);
+          if (sc.y >= 326 && sc.y <= 364 && frontX <= stopLine + 6 && frontX > stopLine - 34) {
             mustStop = true;
-            if (sc.x - frontX < 32) car.speed = 0;
+            if (frontX >= stopLine - 4) car.speed = 0;
             break;
           }
         }
@@ -4390,14 +4631,20 @@ class MpeiDesktopWallpaper {
         }
         let minGap = Infinity;
         let leadCar = null;
+        const checkLanes = (car.laneChange && car.laneChange.phase === 'moving')
+          ? [car.laneChange.fromLane, car.laneChange.toLane]
+          : [car.lane];
         for (const other of this.cars) {
-          if (other === car || other.dir !== 1 || other.lane !== car.lane || other.x <= car.x) continue;
+          if (other === car || other.dir !== 1 || other.x <= car.x) continue;
+          if (!checkLanes.some(ln => sharesLaneWith(other, ln))) continue;
           const gap = (other.x - other.w / 2) - frontX;
           if (gap < minGap) {
             minGap = gap;
             leadCar = other;
           }
         }
+        leadCarRef = leadCar;
+        leadGapRef = minGap;
         if (leadCar && minGap < 48) {
           if (minGap < 12) {
             mustStop = true;
@@ -4411,6 +4658,126 @@ class MpeiDesktopWallpaper {
           } else {
             const followSp = leadCar.speed + (minGap - 20) * 2.2;
             targetSpeed = Math.min(targetSpeed, Math.max(0, followSp));
+          }
+        }
+      }
+
+      // Посадка пассажира в жёлтое такси прямо на остановке (круглосуточно, днём и ночью!)
+      const outerLaneForDir = car.dir === -1 ? 0 : 1;
+      if (car.pal.isTaxi && !car.hasPickedUpTaxi && !car.willTurnRightSide && !car.willTurnBottomSide && !car.laneChange && car.lane === outerLaneForDir) {
+        if (!car.taxiPassenger) {
+          const waitMode = car.dir === -1 ? 'waitTransit' : 'waitTransitBot';
+          const taxiBoost = this._getBadWeatherTaxiFactor();
+          const anyTaxiWait = taxiBoost > 0.5 ? 1.5 : (taxiBoost > 0 ? 2.8 : 4.5);
+          const anotherTaxiStopping = this.cars.some(c => c !== car && c.dir === car.dir && (c.taxiPassenger || c.taxiPickupTimer > 0));
+          if (!anotherTaxiStopping) {
+            for (const pax of this.people) {
+              if (pax.mode !== waitMode || pax.claimedByTaxi) continue;
+              if (pax.transitTarget !== 'taxi' && !(pax.transitTarget === 'any' && (pax.waitTime || 0) > anyTaxiWait)) continue;
+              const distToPax = (pax.x - car.x) * car.dir;
+              if (distToPax >= 8 && distToPax <= 68) {
+                car.taxiPassenger = pax;
+                pax.claimedByTaxi = car;
+                break;
+              }
+            }
+          }
+        }
+        if (car.taxiPassenger) {
+          const pax = car.taxiPassenger;
+          if (!this.people.includes(pax) && !(car.taxiPickupTimer > 0)) {
+            car.taxiPassenger = null;
+            car.hasPickedUpTaxi = true;
+            car.blinker = null;
+          } else if (car.taxiPickupTimer > 0) {
+            car.taxiPickupTimer -= dt;
+            car.blinker = 'right';
+            mustStop = true;
+            if (car.taxiPickupTimer <= 0 && !this._hasVehicleBoarders(car)) {
+              car.taxiPassenger = null;
+              car.hasPickedUpTaxi = true;
+              car.blinker = null;
+            }
+          } else {
+            const distToPax = (pax.x - car.x) * car.dir;
+            car.blinker = 'right';
+            if (distToPax <= 4 && distToPax >= -12) {
+              car.speed = 0;
+              mustStop = true;
+              car.taxiPickupTimer = 2.4;
+              if (pax.mode === 'waitTransit' || pax.mode === 'waitTransitBot') {
+                pax.boardVehicle = car;
+                pax.boardX = car.x;
+                pax.boardY = car.dir === -1 ? (car.y - 4) : (car.y - 2);
+                pax.boardDelay = 0.22;
+                pax.mode = 'boardBus';
+              }
+            } else if (distToPax > 4 && distToPax < 58 && !mustStop) {
+              targetSpeed = Math.min(targetSpeed, Math.max(12, (distToPax / 58) * car.maxSpeed));
+            } else if (distToPax < -12) {
+              pax.claimedByTaxi = null;
+              car.taxiPassenger = null;
+              car.blinker = null;
+            }
+          }
+        }
+      }
+
+      // Перестроение между полосами с включением поворотника и строгой уступкой по ПДД
+      const canConsiderLaneChange = !car.pal.isBus && !car.willTurnRightSide && !car.willTurnBottomSide &&
+        !car.taxiPassenger && !(car.taxiPickupTimer > 0) && car.pal.bodyType !== 'courier';
+      if (car.laneChange) {
+        const lc = car.laneChange;
+        const laneYs = car.dir === -1 ? UPPER_LANE_YS : LOWER_LANE_YS;
+        car.blinker = lc.blinker;
+        if (lc.phase === 'signal') {
+          lc.timer += dt;
+          if (lc.timer >= 0.42) {
+            if (this._isAdjacentLaneSafeByPdd(car, lc.toLane)) {
+              lc.phase = 'moving';
+              lc.progress = 0;
+            } else {
+              // По ПДД соседняя полоса занята — отменяем перестроение и гасим поворотник
+              car.laneChange = null;
+              car.blinker = null;
+              car.laneChangeCooldown = 2.0;
+            }
+          }
+        } else if (lc.phase === 'moving') {
+          const moveRate = car.speed > 10 ? 1.45 : 0.95;
+          lc.progress = Math.min(1, lc.progress + dt * moveRate);
+          const s = lc.progress * lc.progress * (3 - 2 * lc.progress);
+          car.y = laneYs[lc.fromLane] + (laneYs[lc.toLane] - laneYs[lc.fromLane]) * s;
+          if (lc.progress >= 1) {
+            car.lane = lc.toLane;
+            car.y = laneYs[lc.toLane];
+            car.laneChange = null;
+            car.blinker = null;
+            car.laneChangeCooldown = 6.5 + Math.random() * 5.5;
+          }
+        }
+      } else if (canConsiderLaneChange && !(car.laneChangeCooldown > 0) && car.x > -this.padX + 42 && car.x < W + this.padX - 42) {
+        const blockedBySlowOrStopped = leadCarRef && leadGapRef < 44 && (
+          leadCarRef.doorsOpen ||
+          (leadCarRef.taxiPickupTimer > 0) ||
+          leadCarRef.speed < car.maxSpeed * 0.66
+        );
+        const wantChange = blockedBySlowOrStopped || (car.speed > 26 && Math.random() < 0.10 * dt);
+        if (wantChange) {
+          const targetLane = 1 - car.lane;
+          if (this._isAdjacentLaneSafeByPdd(car, targetLane)) {
+            const toLeft = car.dir === -1 ? (targetLane === 1) : (targetLane === 0);
+            car.laneChange = {
+              fromLane: car.lane,
+              toLane: targetLane,
+              phase: 'signal',
+              timer: 0,
+              progress: 0,
+              blinker: toLeft ? 'left' : 'right'
+            };
+            car.blinker = car.laneChange.blinker;
+          } else if (blockedBySlowOrStopped) {
+            car.laneChangeCooldown = 0.65;
           }
         }
       }
@@ -4576,8 +4943,11 @@ class MpeiDesktopWallpaper {
           phase: Math.random() * 6
         });
       } else {
-        const walkY = SIDEWALK_MIN_Y + 2 + Math.floor(Math.random() * (SIDEWALK_MAX_Y - SIDEWALK_MIN_Y - 3));
-        const enterArch = Math.random() < 0.65;
+        const rhythm = this.getLivingRhythm();
+        const enterArch = rhythm.mpeiOpen && Math.random() < 0.65;
+        const walkY = enterArch
+          ? (SIDEWALK_MIN_Y + 2 + Math.floor(Math.random() * 10))
+          : (287.2 + Math.random() * 3.3);
         const exitDir = enterArch ? 0 : (Math.random() < 0.5 ? -1 : 1);
         const targetX = enterArch
           ? ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)]
@@ -4621,8 +4991,11 @@ class MpeiDesktopWallpaper {
           phase: Math.random() * 6
         });
       } else {
-        const walkY = SIDEWALK_MIN_Y + 2 + Math.floor(Math.random() * (SIDEWALK_MAX_Y - SIDEWALK_MIN_Y - 3));
-        const enterArch = Math.random() < 0.65;
+        const rhythm = this.getLivingRhythm();
+        const enterArch = rhythm.mpeiOpen && Math.random() < 0.65;
+        const walkY = enterArch
+          ? (SIDEWALK_MIN_Y + 2 + Math.floor(Math.random() * 10))
+          : (287.2 + Math.random() * 3.3);
         const exitDir = enterArch ? 0 : (Math.random() < 0.5 ? -1 : 1);
         const targetX = enterArch
           ? ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)]
@@ -4680,8 +5053,19 @@ class MpeiDesktopWallpaper {
     this._updatePinkGirl(dt);
     this._updateCartGroup(dt);
 
-    // 1. Облака (в метель и грозу плывут быстрее, в туман — медленнее)
-    const cloudWindMult = (this.isBlizzard || this.isStorm) ? 1.7 : (this.isFog ? 0.55 : 1.0);
+    // 1. Облака и плавный интегрированный ветер метели (направление держится 45–75 сек и мягко перестраивается без рывков)
+    if (this.isBlizzard) {
+      this.blizzardWindTimer = (this.blizzardWindTimer ?? 55) - dt;
+      if (this.blizzardWindTimer <= 0) {
+        this.blizzardWindTarget = -this.blizzardWindTarget;
+        this.blizzardWindTimer = 45 + Math.random() * 35;
+      }
+      const easeRate = Math.min(1, dt * 0.42);
+      this.blizzardWindCurr += (this.blizzardWindTarget - this.blizzardWindCurr) * easeRate;
+      const slowGust = 0.86 + 0.14 * Math.sin(this.time * 0.22);
+      this.blizzardWindPos = (this.blizzardWindPos || 0) + this.blizzardWindCurr * slowGust * dt;
+    }
+    const cloudWindMult = (this.isStorm || this.isBlizzard) ? 1.75 : (this.isFog ? 0.55 : 1.0);
     for (const cl of this.clouds) {
       cl.x += cl.speed * cloudWindMult * dt;
       if (cl.x > W + this.padX + 30) cl.x = -this.padX - cl.w - 20 - Math.random() * 40;
@@ -5155,9 +5539,35 @@ class MpeiDesktopWallpaper {
           }
         } else if (p.mode === 'waitTransit') {
           p.waitTime = (p.waitTime || 0) + dt;
-          if (p.waitTime > 8) p.transitTarget = 'any';
+          const hasAnyTransit = rhythm.allowBus || rhythm.allowTram;
+          if (!hasAnyTransit && p.transitTarget !== 'taxi') {
+            // Общественный транспорт ночью не ходит — пробуем поймать такси или уходим пешком
+            const otherTaxiWaiter = this.people.some(op => op !== p && (op.mode === 'waitTransit' || op.mode === 'waitTransitBot') && op.transitTarget === 'taxi');
+            if (!otherTaxiWaiter && this.maxCarsPerDir > 0) {
+              p.transitTarget = 'taxi';
+              p.waitTime = 0;
+            } else {
+              const walkDir = Math.random() < 0.5 ? -1 : 1;
+              p.mode = 'walk';
+              p.enterArch = false;
+              p.exitDir = walkDir;
+              p.dir = walkDir;
+              p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+              continue;
+            }
+          }
+          if (p.transitTarget === 'taxi' && !p.claimedByTaxi && p.waitTime > 24) {
+            const walkDir = Math.random() < 0.5 ? -1 : 1;
+            p.mode = 'walk';
+            p.enterArch = false;
+            p.exitDir = walkDir;
+            p.dir = walkDir;
+            p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+            continue;
+          }
+          if (hasAnyTransit && p.transitTarget !== 'taxi' && p.waitTime > 8) p.transitTarget = 'any';
 
-          if (p.transitTarget === 'bus' || p.transitTarget === 'any') {
+          if (rhythm.allowBus && (p.transitTarget === 'bus' || p.transitTarget === 'any')) {
             const bus = this.cars.find(c => c.pal.isBus && c.dir === -1 && c.doorsOpen && c.stopTimer > 0.15);
             if (bus) {
               const doors = [bus.x - 25, bus.x + 4, bus.x + 32];
@@ -5216,9 +5626,32 @@ class MpeiDesktopWallpaper {
           }
         } else if (p.mode === 'waitTransitBot') {
           p.waitTime = (p.waitTime || 0) + dt;
-          if (p.waitTime > 8) p.transitTarget = 'any';
+          const hasAnyTransit = rhythm.allowBus || rhythm.allowTram;
+          if (!hasAnyTransit && p.transitTarget !== 'taxi') {
+            const otherTaxiWaiter = this.people.some(op => op !== p && (op.mode === 'waitTransit' || op.mode === 'waitTransitBot') && op.transitTarget === 'taxi');
+            if (!otherTaxiWaiter && this.maxCarsPerDir > 0) {
+              p.transitTarget = 'taxi';
+              p.waitTime = 0;
+            } else {
+              const walkDir = Math.random() < 0.5 ? -1 : 1;
+              p.mode = this.padBot >= 4 ? 'botWalk' : 'waitCrossBot';
+              p.dir = walkDir;
+              p.exitDir = walkDir;
+              p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+              continue;
+            }
+          }
+          if (p.transitTarget === 'taxi' && !p.claimedByTaxi && p.waitTime > 24) {
+            const walkDir = Math.random() < 0.5 ? -1 : 1;
+            p.mode = this.padBot >= 4 ? 'botWalk' : 'waitCrossBot';
+            p.dir = walkDir;
+            p.exitDir = walkDir;
+            p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+            continue;
+          }
+          if (hasAnyTransit && p.transitTarget !== 'taxi' && p.waitTime > 8) p.transitTarget = 'any';
 
-          if (p.transitTarget === 'bus' || p.transitTarget === 'any') {
+          if (rhythm.allowBus && (p.transitTarget === 'bus' || p.transitTarget === 'any')) {
             const bus = this.cars.find(c => c.pal.isBus && c.dir === 1 && c.doorsOpen && c.stopTimer > 0.15);
             if (bus) {
               const doors = [bus.x - 32, bus.x - 4, bus.x + 25];
@@ -5318,7 +5751,7 @@ class MpeiDesktopWallpaper {
             p.y = NARROW_FRONT_WALK_Y;
             const goTowardCenter = Math.random() < 0.72;
             const walkDir = p.sideStreet === 'left' ? (goTowardCenter ? 1 : -1) : (goTowardCenter ? -1 : 1);
-            if (!p.isRover && goTowardCenter && Math.random() < 0.35) {
+            if (!p.isRover && rhythm.mpeiOpen && goTowardCenter && Math.random() < 0.35) {
               p.enterArch = true;
               p.exitDir = 0;
               p.targetX = ARCH_XS[Math.floor(Math.random() * ARCH_XS.length)];
@@ -5367,8 +5800,13 @@ class MpeiDesktopWallpaper {
           }
           const dx = p.targetX - p.x;
           if (Math.abs(dx) < 2) {
-            if (p.enterArch) p.mode = 'enterArch';
-            else {
+            if (p.enterArch && rhythm.mpeiOpen) p.mode = 'enterArch';
+            else if (p.enterArch && !rhythm.mpeiOpen) {
+              // МЭИ уже закрыт — прохожий не заходит внутрь, а идёт дальше вдоль тротуара
+              p.enterArch = false;
+              p.exitDir = Math.random() < 0.5 ? -1 : 1;
+              p.targetX = p.exitDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+            } else {
               this.people.splice(i, 1);
               continue;
             }
@@ -5387,6 +5825,9 @@ class MpeiDesktopWallpaper {
                 const approachingLeftLawn  = (p.dir < 0 && p.targetX < 184 && p.x <= 190);
                 const approachingRightLawn = (p.dir > 0 && p.targetX > 456 && p.x >= 450);
                 const onSideStrip          = (p.x < 185 || p.x > 455);
+                // Прохожие, которые НЕ идут в МЭИ, идут ровно вдоль тротуара у дороги, без лишнего крюка к стене здания
+                const frontRoadWalkY = 287.2 + ((p.speed * 13) % 3.4);
+                const desiredPlazaY = (p.enterArch && rhythm.mpeiOpen) ? p.walkY : frontRoadWalkY;
 
                 if ((approachingLeftLawn || approachingRightLawn) && p.y < sideY - 0.25) {
                   p.y = Math.min(sideY, p.y + p.speed * dt);
@@ -5397,8 +5838,8 @@ class MpeiDesktopWallpaper {
                   p.x += p.dir * p.speed * dt;
                   if (onSideStrip || approachingLeftLawn || approachingRightLawn) {
                     p.y = sideY;
-                  } else if (Math.abs(p.y - p.walkY) > 0.4) {
-                    const dy = p.walkY - p.y;
+                  } else if (Math.abs(p.y - desiredPlazaY) > 0.4) {
+                    const dy = desiredPlazaY - p.y;
                     p.y += Math.sign(dy) * Math.min(Math.abs(dy), p.speed * 0.65 * dt);
                   }
                 }
@@ -5536,7 +5977,10 @@ class MpeiDesktopWallpaper {
           if (!p.enterArch && p.exitDir) {
             p.targetX = p.exitDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
           }
-          const destY = (!p.enterArch && p.targetX > 456) ? NARROW_FRONT_WALK_Y : p.walkY;
+          const roadSideY = 287.2 + ((p.speed * 11) % 3.4);
+          const destY = (!p.enterArch && p.targetX > 456)
+            ? NARROW_FRONT_WALK_Y
+            : ((p.enterArch && rhythm.mpeiOpen) ? p.walkY : roadSideY);
           const nextY = p.y - (p.speed + 5) * dt;
           if (this._isLaneOccupiedOnCrosswalk(p.x, p.y, nextY)) {
             p.crossPaused = true;
@@ -5565,7 +6009,10 @@ class MpeiDesktopWallpaper {
             continue;
           }
         } else if (p.mode === 'tramExitUp') {
-          const destY = (p.x < 185 || p.x > 455) ? NARROW_FRONT_WALK_Y : p.walkY;
+          const roadSideY = 287.2 + ((p.speed * 11) % 3.4);
+          const destY = (p.x < 185 || p.x > 455)
+            ? NARROW_FRONT_WALK_Y
+            : ((p.enterArch && rhythm.mpeiOpen) ? p.walkY : roadSideY);
           p.y -= (p.speed + 4) * dt;
           if (p.y <= destY) {
             p.y = destY;
@@ -5632,6 +6079,9 @@ class MpeiDesktopWallpaper {
           }
         } else if (p.mode === 'smoking') {
           p.smokeTime -= dt;
+          if (!rhythm.mpeiOpen) {
+            p.smokeTime = Math.min(p.smokeTime, 1.2);
+          }
           p.puffTimer -= dt;
           if (p.puffTimer <= 0) {
             p.puffTimer = 0.75 + Math.random() * 1.15;
@@ -5643,8 +6093,39 @@ class MpeiDesktopWallpaper {
             ));
           }
           if (p.puffGlow > 0) p.puffGlow = Math.max(0, p.puffGlow - dt);
-          if (p.smokeTime <= 0) p.mode = 'returning';
+          if (p.smokeTime <= 0) {
+            if (!rhythm.mpeiOpen) {
+              // После закрытия МЭИ (или переключения координат на ночь) курильщик уходит вдоль тротуара, а не в закрытые двери
+              const walkDir = Math.random() < 0.5 ? -1 : 1;
+              p.kind = 'ped';
+              p.mode = 'walk';
+              p.enterArch = false;
+              p.exitDir = walkDir;
+              p.dir = walkDir;
+              p.speed = 22 + Math.random() * 8;
+              p.walkY = 288.5;
+              p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+              p.casualSmoking = false;
+              p.casualSmokeDone = true;
+            } else {
+              p.mode = 'returning';
+            }
+          }
         } else if (p.mode === 'returning') {
+          if (!rhythm.mpeiOpen) {
+            const walkDir = Math.random() < 0.5 ? -1 : 1;
+            p.kind = 'ped';
+            p.mode = 'walk';
+            p.enterArch = false;
+            p.exitDir = walkDir;
+            p.dir = walkDir;
+            p.speed = 22 + Math.random() * 8;
+            p.walkY = 288.5;
+            p.targetX = walkDir < 0 ? (-this.padX - 24) : (W + this.padX + 24);
+            p.casualSmoking = false;
+            p.casualSmokeDone = true;
+            continue;
+          }
           const dx = p.archX - p.x;
           const dy = 267 - p.y;
           const dist = Math.hypot(dx, dy);
@@ -5697,13 +6178,18 @@ class MpeiDesktopWallpaper {
 
     const topWaiters = this.people.filter(p => p.mode === 'toTransitStop' || p.mode === 'waitTransit').length;
     const botWaiters = this.people.filter(p => p.mode === 'toTransitStopBot' || p.mode === 'waitTransitBot' || p.mode === 'approachStopBot').length;
-    const desiredPerSide = hasTransit ? Math.min(5, Math.ceil(effMaxPeds * 0.16)) : 0;
-    const wantTopStop = hasTransit && topWaiters < desiredPerSide && Math.random() < 0.45;
-    const wantBotStop = hasTransit && botWaiters < desiredPerSide && Math.random() < 0.55;
+    const taxiBoost = this._getBadWeatherTaxiFactor();
+    const hasNightTaxi = !hasTransit && this._getEffectiveMaxCars() > 0;
+    const desiredPerSide = hasTransit ? Math.min(6, Math.ceil(effMaxPeds * (0.16 + 0.08 * taxiBoost))) : 0;
+    const nightTaxiChance = 0.24 + 0.22 * taxiBoost;
+    const wantTopStop = (hasTransit && topWaiters < desiredPerSide && Math.random() < (0.45 + 0.18 * taxiBoost)) ||
+      (hasNightTaxi && topWaiters === 0 && (botWaiters === 0 || taxiBoost > 0.5) && Math.random() < nightTaxiChance);
+    const wantBotStop = (hasTransit && botWaiters < desiredPerSide && Math.random() < (0.55 + 0.18 * taxiBoost)) ||
+      (hasNightTaxi && botWaiters === 0 && (topWaiters === 0 || taxiBoost > 0.5) && !wantTopStop && Math.random() < nightTaxiChance);
     const roll = Math.random();
-    const archExitUpperRoll = Math.min(0.88, 0.46 + 0.32 * rhythm.archExitBias);
-    const archEnterProbBot = Math.min(0.82, 0.55 * rhythm.archEnterBias);
-    const archEnterProbWalk = Math.min(0.82, 0.45 * rhythm.archEnterBias);
+    const archExitUpperRoll = rhythm.mpeiOpen ? Math.min(0.88, 0.46 + 0.32 * rhythm.archExitBias) : 0;
+    const archEnterProbBot = rhythm.mpeiOpen ? Math.min(0.82, 0.55 * rhythm.archEnterBias) : 0;
+    const archEnterProbWalk = rhythm.mpeiOpen ? Math.min(0.82, 0.45 * rhythm.archEnterBias) : 0;
 
     const botOffY = this._getBottomOffscreenY();
 
@@ -5815,7 +6301,7 @@ class MpeiDesktopWallpaper {
       const crossX = CROSSWALK_X1 + 3 + Math.random() * (CROSSWALK_X2 - CROSSWALK_X1 - 6);
       const goTransitStop = wantTopStop && Math.random() < 0.5;
       const spot = goTransitStop ? this._pickStopWaitSpot('top') : null;
-      const enterArch = !goTransitStop && Math.random() < 0.6;
+      const enterArch = rhythm.mpeiOpen && !goTransitStop && Math.random() < 0.6;
       const exitDir = (!goTransitStop && !enterArch) ? (Math.random() < 0.65 ? -1 : 1) : 0;
       const targetX = goTransitStop
         ? spot.stopX
@@ -5838,7 +6324,7 @@ class MpeiDesktopWallpaper {
         coat, hat,
         phase: Math.random() * 6
       });
-    } else if (roll < archExitUpperRoll) {
+    } else if (rhythm.mpeiOpen && roll < archExitUpperRoll) {
       const ax = pickArchX();
       const goTransitStop = wantTopStop;
       const topSpot = goTransitStop ? this._pickStopWaitSpot('top') : null;

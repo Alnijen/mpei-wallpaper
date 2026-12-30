@@ -53,7 +53,6 @@ html, body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: default;
-  transform: translateZ(0);
 }
 
 /* Затемнение фона (для лучшей читаемости ярлыков рабочего стола) */
@@ -65,28 +64,18 @@ html, body {
   background: #000000;
   opacity: 0;
   visibility: hidden;
-  transform: translateZ(0);
-  will-change: opacity;
   transition: opacity 0.12s ease;
 }
 
-/* Мягкие CRT-сканлайны */
+/* Лёгкие CRT-сканлайны (1x4px тайл без тяжёлых композитных слоёв и перерисовки градиента) */
 .crt-scanlines {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  transform: translateZ(0);
-  will-change: opacity;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0) 0px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.12) 2px,
-      rgba(0, 0, 0, 0.12) 4px
-    ),
-    radial-gradient(circle at 50% 50%, transparent 72%, rgba(0, 0, 0, 0.22) 100%);
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAECAYAAABP2FU6AAAADklEQVR4nGNgQAaKYAIAAPsAQ2iwOokAAAAASUVORK5CYII=");
+  background-repeat: repeat;
+  box-shadow: inset 0 0 85px rgba(0, 0, 0, 0.24);
   transition: opacity 0.18s ease;
 }
 

@@ -137,6 +137,30 @@ extendClass(MpeiDesktopWallpaper, class {
     return entry;
   }
 
+  _getActorSpriteCached(key, w, h, anchorX, anchorY, drawFn) {
+    const envKey = `${this.season}_${this.isNight ? 1 : 0}`;
+    if (this._actorCacheEnv !== envKey) {
+      this._actorCache = new Map();
+      this._actorCacheEnv = envKey;
+    }
+    let entry = this._actorCache.get(key);
+    if (!entry) {
+      if (this._actorCache.size >= 240) {
+        const oldestKey = this._actorCache.keys().next().value;
+        this._actorCache.delete(oldestKey);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const octx = canvas.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      drawFn(octx, anchorX, anchorY);
+      entry = { canvas, anchorX, anchorY };
+      this._actorCache.set(key, entry);
+    }
+    return entry;
+  }
+
   _drawColumnsCached(ctx) {
     const X0 = 212;
     const Y0 = 104;
@@ -682,12 +706,13 @@ extendClass(MpeiDesktopWallpaper, class {
         }
 
         if (win.kind === 'shop') {
-          // Витрины кофеен в стилобате ЖК «Лефортово Парк»
+          // Витрины кофеен в стилобате ЖК «Лефортово Парк» (ночью магазины закрыты и не горят)
+          const shopOn = !isNight && win.lit;
           ctx.fillStyle = '#1f2937';
           ctx.fillRect(win.x, win.y, win.w, win.h);
-          ctx.fillStyle = win.lit ? '#f6d586' : '#263244';
+          ctx.fillStyle = shopOn ? '#f6d586' : (isNight ? '#16202e' : '#263244');
           ctx.fillRect(win.x + 1, win.y + 1, win.w - 2, win.h - 2);
-          if (win.lit) {
+          if (shopOn) {
             ctx.fillStyle = '#fff7d6';
             ctx.fillRect(win.x + 2, win.y + 2, 3, 4);
           }
@@ -722,25 +747,28 @@ extendClass(MpeiDesktopWallpaper, class {
         }
 
         if (win.kind === 'house19_shop') {
-          // 1-й этаж дома 19: светлые рольставни/витрины и уютное кафе с красным козырьком
+          // 1-й этаж дома 19: днём витрины и кафе, ночью магазины закрыты и не горят
           const isCafe = (win.x >= 780 && win.x <= 828);
+          const shopOn = !isNight && win.lit;
           ctx.fillStyle = '#3b2f24';
           ctx.fillRect(win.x, win.y, win.w, win.h);
           if (isCafe) {
-            ctx.fillStyle = '#f6d586';
+            ctx.fillStyle = isNight ? '#1b2433' : '#f6d586';
             ctx.fillRect(win.x + 1, win.y + 3, win.w - 2, win.h - 4);
-            ctx.fillStyle = '#fff7d6';
-            ctx.fillRect(win.x + 2, win.y + 4, 2, 4);
-            ctx.fillStyle = isNight ? '#991b1b' : '#dc2626';
+            if (!isNight) {
+              ctx.fillStyle = '#fff7d6';
+              ctx.fillRect(win.x + 2, win.y + 4, 2, 4);
+            }
+            ctx.fillStyle = isNight ? '#6e1919' : '#dc2626';
             ctx.fillRect(win.x - 1, win.y, win.w + 2, 3);
-          } else if (win.lit) {
+          } else if (shopOn) {
             ctx.fillStyle = '#f6cf78';
             ctx.fillRect(win.x + 1, win.y + 1, win.w - 2, win.h - 2);
           } else {
-            // Светлые рольставни на 1-м этаже (характерная деталь с фото 10 и 12)
-            ctx.fillStyle = isNight ? '#94a3b8' : '#e2e8f0';
+            // Закрытые рольставни на 1-м этаже
+            ctx.fillStyle = isNight ? '#2a3444' : '#e2e8f0';
             ctx.fillRect(win.x + 1, win.y + 1, win.w - 2, win.h - 2);
-            ctx.fillStyle = isNight ? '#64748b' : '#cbd5e1';
+            ctx.fillStyle = isNight ? '#1e2633' : '#cbd5e1';
             for (let sy = win.y + 3; sy < win.y + win.h - 1; sy += 3) {
               ctx.fillRect(win.x + 1, sy, win.w - 2, 1);
             }
@@ -820,7 +848,7 @@ extendClass(MpeiDesktopWallpaper, class {
           const wh = Math.max(6, Math.round(12 * scaleAtU));
           if (wy + wh > 233) continue;
           const h = ((fi * 53 + scol.dx * 23 + 9) * 2654435761) >>> 24;
-          const lit = isNight && (h < 82);
+          const lit = isNight && (h < 27);
           ctx.fillStyle = lit
             ? ((h % 5 === 0) ? '#7ea8cf' : '#bfa05e')
             : (isNight ? '#212b3a' : '#58718d');
@@ -828,7 +856,7 @@ extendClass(MpeiDesktopWallpaper, class {
         }
         const sy = Math.round(237 - scol.dx * 0.25);
         const sh = Math.max(4, Math.round(11 - scol.u * 3));
-        ctx.fillStyle = isNight ? '#a88d52' : '#4a6078';
+        ctx.fillStyle = isNight ? '#1b2433' : '#4a6078';
         ctx.fillRect(wx, sy, scol.w, sh);
       }
     }
@@ -924,7 +952,7 @@ extendClass(MpeiDesktopWallpaper, class {
           ctx.fillRect(wx + col.w, wy, 1, wh);
         }
         const h = ((fi * 37 + ci * 19 + 11) * 2654435761) >>> 24;
-        const lit = isNight ? (h < 105) : false;
+        const lit = isNight ? (h < 35) : false;
         const cool = (h % 5) === 0;
         ctx.fillStyle = '#111827';
         ctx.fillRect(wx, wy, col.w, wh);
@@ -940,7 +968,7 @@ extendClass(MpeiDesktopWallpaper, class {
       const sh = Math.max(10, perspY(257, col.dx + 1) - sy);
       ctx.fillStyle = '#111827';
       ctx.fillRect(wx, sy, col.w, sh);
-      ctx.fillStyle = (isNight || ci !== 1) ? '#d9b56c' : '#263244';
+      ctx.fillStyle = isNight ? '#16202e' : (ci !== 1 ? '#d9b56c' : '#263244');
       ctx.fillRect(wx, sy + 1, col.w - 1, Math.max(2, sh - 2));
     }
   }
@@ -1016,7 +1044,7 @@ extendClass(MpeiDesktopWallpaper, class {
         const wy = perspY(y0, col.dx);
         const wh = Math.max(9, perspY(y0 + 12, col.dx) - wy);
         const h = ((fi * 43 + ci * 29 + 7) * 2654435761) >>> 24;
-        const lit = isNight ? (h < 120) : false;
+        const lit = isNight ? (h < 40) : false;
 
         ctx.fillStyle = isNight ? '#808894' : '#d8dee6';
         ctx.fillRect(wx, wy, col.w, wh);
@@ -1029,7 +1057,7 @@ extendClass(MpeiDesktopWallpaper, class {
       const sh = Math.max(12, perspY(256, col.dx) - sy);
       ctx.fillStyle = '#2b221a';
       ctx.fillRect(wx, sy, col.w, sh);
-      ctx.fillStyle = isNight ? '#808a99' : '#cbd5e1';
+      ctx.fillStyle = isNight ? '#1b2433' : '#cbd5e1';
       ctx.fillRect(wx, sy + 1, Math.max(1, col.w - 1), Math.max(3, sh - 2));
     }
   }
@@ -2441,47 +2469,87 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
   }
 
   _drawNightIllumination(ctx) {
-    // 1. Холодно-белая подсветка вписанного треугольного фронтона и фриза
+    // 0. Линейная архитектурная подсветка верхней крыши и карниза центрального аттика МЭИ (190..450, y = 39..48)
+    const atticW = RISALIT_X2 - RISALIT_X1;
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.16)';
+    ctx.fillRect(RISALIT_X1 - 2, 37, atticW + 4, 4);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.30)';
+    ctx.fillRect(RISALIT_X1 - 2, 41, atticW + 4, 7);
+    ctx.fillStyle = '#f8fcff';
+    ctx.fillRect(RISALIT_X1 - 1, 41, atticW + 2, 2);
+    ctx.fillStyle = '#e0f2fe';
+    for (let dx = RISALIT_X1 + 2; dx < RISALIT_X2 - 2; dx += 4) {
+      ctx.fillRect(dx, 44, 2, 1);
+    }
+
+    // 1. Холодно-белая подсветка вписанного треугольного фронтона, скатов крыши и барельефа
     const peakX = 320, inPeakY = 60, inBaseY = 91, inHalfW = 85;
     for (let y = inPeakY; y <= inBaseY; y++) {
       const t = (y - inPeakY) / (inBaseY - inPeakY);
       const span = Math.round(inHalfW * t);
-      const alpha = (0.14 + 0.36 * t * t).toFixed(2);
+      const alpha = (0.18 + 0.38 * t * t).toFixed(2);
       ctx.fillStyle = 'rgba(240, 249, 255, ' + alpha + ')';
       ctx.fillRect(peakX - span, y, span * 2 + 1, 1);
     }
+    // Акцентное свечение на центральном барельефе-медальоне фронтона
+    ctx.fillStyle = 'rgba(248, 252, 255, 0.34)';
+    ctx.fillRect(peakX - 18, 69, 37, 15);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillRect(peakX - 10, 72, 21, 9);
 
-    this._drawPixelLine(ctx, 211, 93, 320, 53, 'rgba(240, 249, 255, 0.68)', 1);
-    this._drawPixelLine(ctx, 320, 53, 429, 93, 'rgba(240, 249, 255, 0.68)', 1);
+    // Яркая контурная подсветка обоих скатов крыши фронтона (как на реальных ночных фото МЭИ)
+    this._drawPixelLine(ctx, 210, 92, 320, 51, 'rgba(186, 230, 253, 0.38)', 2);
+    this._drawPixelLine(ctx, 320, 51, 430, 92, 'rgba(186, 230, 253, 0.38)', 2);
+    this._drawPixelLine(ctx, 211, 93, 320, 53, '#f8fcff', 1);
+    this._drawPixelLine(ctx, 320, 53, 429, 93, '#f8fcff', 1);
+    this._drawPixelLine(ctx, 212, 94, 320, 54, 'rgba(240, 249, 255, 0.78)', 1);
+    this._drawPixelLine(ctx, 320, 54, 428, 94, 'rgba(240, 249, 255, 0.78)', 1);
 
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.32)';
     ctx.fillRect(211, 91, 218, 19);
-    ctx.fillStyle = '#f0f9ff';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(211, 93, 218, 2);
+    ctx.fillStyle = '#f0f9ff';
     ctx.fillRect(212, 107, 216, 2);
 
     // Подсветка карнизов с зубчиками на боковых выступах ризалита (190..212 и 428..450)
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.34)';
-    ctx.fillRect(RISALIT_X1, 98, PORTICO_X1 - RISALIT_X1, 8);
-    ctx.fillRect(PORTICO_X2, 98, RISALIT_X2 - PORTICO_X2, 8);
-    ctx.fillStyle = '#f0f9ff';
-    ctx.fillRect(RISALIT_X1, 99, PORTICO_X1 - RISALIT_X1, 2);
-    ctx.fillRect(PORTICO_X2, 99, RISALIT_X2 - PORTICO_X2, 2);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+    ctx.fillRect(RISALIT_X1, 96, PORTICO_X1 - RISALIT_X1, 10);
+    ctx.fillRect(PORTICO_X2, 96, RISALIT_X2 - PORTICO_X2, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(RISALIT_X1, 98, PORTICO_X1 - RISALIT_X1, 2);
+    ctx.fillRect(PORTICO_X2, 98, RISALIT_X2 - PORTICO_X2, 2);
 
-    // 2. Светодиодная линия вдоль карниза обоих крыльев и угловых павильонов
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.32)';
-    ctx.fillRect(LEFT_PAV_X1, 88, 54, 4);
-    ctx.fillRect(RIGHT_PAV_X1, 88, 54, 4);
-    ctx.fillRect(LEFT_PAV_X1, 102, RISALIT_X1 - LEFT_PAV_X1, 8);
-    ctx.fillRect(RISALIT_X2, 102, RIGHT_PAV_X2 - RISALIT_X2, 8);
+    // 2. Яркая светодиодная подсветка всей кромки крыши и зубчатого карниза обоих крыльев и угловых павильонов
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.22)';
+    ctx.fillRect(LEFT_PAV_X1 - 1, 84, 56, 5);
+    ctx.fillRect(RIGHT_PAV_X1 - 1, 84, 56, 5);
+    ctx.fillRect(LEFT_PAV_X2, 98, RISALIT_X1 - LEFT_PAV_X2, 5);
+    ctx.fillRect(RISALIT_X2, 98, RIGHT_PAV_X1 - RISALIT_X2, 5);
 
-    ctx.fillStyle = '#f0f9ff';
-    ctx.fillRect(LEFT_PAV_X1, 89, 54, 1);
-    ctx.fillRect(RIGHT_PAV_X1, 89, 54, 1);
-    ctx.fillRect(LEFT_PAV_X1, 105, 54, 2);
-    ctx.fillRect(RIGHT_PAV_X1, 105, 54, 2);
-    ctx.fillRect(LEFT_PAV_X2, 103, RISALIT_X1 - LEFT_PAV_X2, 2);
-    ctx.fillRect(RISALIT_X2, 103, RIGHT_PAV_X1 - RISALIT_X2, 2);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+    ctx.fillRect(LEFT_PAV_X1, 88, 54, 6);
+    ctx.fillRect(RIGHT_PAV_X1, 88, 54, 6);
+    ctx.fillRect(LEFT_PAV_X1, 102, RISALIT_X1 - LEFT_PAV_X1, 9);
+    ctx.fillRect(RISALIT_X2, 102, RIGHT_PAV_X2 - RISALIT_X2, 9);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(LEFT_PAV_X1, 88, 54, 2);
+    ctx.fillRect(RIGHT_PAV_X1, 88, 54, 2);
+    ctx.fillRect(LEFT_PAV_X1, 104, 54, 2);
+    ctx.fillRect(RIGHT_PAV_X1, 104, 54, 2);
+    ctx.fillRect(LEFT_PAV_X2, 102, RISALIT_X1 - LEFT_PAV_X2, 2);
+    ctx.fillRect(RISALIT_X2, 102, RIGHT_PAV_X1 - RISALIT_X2, 2);
+    // Ритмичные подсвеченные зубчики (дентикулы) вдоль всей кромки крыши обоих крыльев
+    ctx.fillStyle = '#e0f2fe';
+    for (let dx = LEFT_PAV_X1 + 2; dx < RISALIT_X1 - 1; dx += 3) {
+      const dy = dx < LEFT_PAV_X2 ? 90 : 104;
+      ctx.fillRect(dx, dy, 1, 2);
+    }
+    for (let dx = RISALIT_X2 + 1; dx < RIGHT_PAV_X2 - 1; dx += 3) {
+      const dy = dx >= RIGHT_PAV_X1 ? 90 : 104;
+      ctx.fillRect(dx, dy, 1, 2);
+    }
 
     // 3. Лучи прожекторов на 6 парных колоннах портика
     for (const cx of COLUMN_XS) {
@@ -2590,61 +2658,63 @@ _drawWindowSilhouette(ctx, obj, sy, isMoving, dir = 1) {
     }
 
     if (this.isBlizzard) {
-      // Морозная снежная пелена (дымка метели, плавно дышащая в такт порывам ветра)
-      const gust = 1 + 0.24 * Math.sin(this.time * 0.45) + 0.10 * Math.sin(this.time * 1.15);
-      const hazeAlpha = (this.isNight ? 0.08 : 0.10) + 0.025 * Math.sin(this.time * 0.45);
+      // Настоящая косая метель: быстрый уверенный снос по ветру, редкая плавная смена направления (45–80 с) и умеренная плотность без пестрения
+      const windPos = this.blizzardWindPos || 0;
+      const windSign = (this.blizzardWindCurr || 1) >= 0 ? 1 : -1;
+      const hazeAlpha = (this.isNight ? 0.075 : 0.095) + 0.015 * Math.sin(this.time * 0.22);
       ctx.fillStyle = this.isNight
         ? `rgba(176, 202, 232, ${hazeAlpha.toFixed(3)})`
         : `rgba(226, 238, 252, ${hazeAlpha.toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
 
-      // Дальний плотный поток косого ветреного снега (по ускорению сопоставимо с грозой — без резкого мельтешения)
-      ctx.fillStyle = this.isNight ? 'rgba(205, 224, 248, 0.72)' : 'rgba(244, 250, 255, 0.84)';
-      for (let i = 0; i < this.weatherDrops.length; i++) {
+      // Дальний быстрый поток косых снежных штрихов
+      ctx.fillStyle = this.isNight ? 'rgba(202, 222, 246, 0.58)' : 'rgba(242, 249, 255, 0.68)';
+      const farCount = Math.min(this.weatherDrops.length, 155);
+      for (let i = 0; i < farCount; i++) {
         const d = this.weatherDrops[i];
-        const vy = d.speed * 1.35;
-        const vx = vy * 1.15 * gust;
+        const vy = d.speed * 2.05;
+        const vx = vy * 1.48;
         const sy = (d.y + this.time * vy) % (vh + 10) - 5;
-        const sx = ((d.x - this.time * vx + Math.sin(this.time * 1.6 + d.phase) * 7) % vw + vw) % vw;
+        const sx = ((d.x - windPos * vx + Math.sin(this.time * 0.9 + d.phase) * 2.5) % vw + vw) % vw;
         const ix = Math.round(sx);
         const iy = Math.round(sy);
         if (i % 3 === 0) {
-          ctx.fillRect(ix, iy, 2, 1);
+          ctx.fillRect(ix, iy, 3, 1);
         } else {
-          ctx.fillRect(ix, iy, 1, 1);
+          ctx.fillRect(ix, iy, 2, 1);
         }
       }
 
-      // Ближний вихревой слой крупных косых хлопьев
-      ctx.fillStyle = this.isNight ? 'rgba(232, 244, 255, 0.90)' : 'rgba(255, 255, 255, 0.96)';
-      const nearCount = Math.min(this.weatherDrops.length, 165);
+      // Ближний слой резвых хлопьев и ветровых полос (разреженный, чтобы не рябило в глазах)
+      ctx.fillStyle = this.isNight ? 'rgba(230, 244, 255, 0.78)' : 'rgba(255, 255, 255, 0.88)';
+      const nearCount = Math.min(this.weatherDrops.length, 92);
       for (let i = 0; i < nearCount; i++) {
         const d = this.weatherDrops[i];
-        const vy = d.speed * 1.68;
-        const vx = vy * 1.32 * gust;
+        const vy = d.speed * 2.55;
+        const vx = vy * 1.58;
         const sy = (d.y * 1.37 + 41 + this.time * vy) % (vh + 12) - 6;
-        const sx = ((d.x * 1.29 + 113 - this.time * vx + Math.cos(this.time * 1.9 + d.phase) * 8) % vw + vw) % vw;
+        const sx = ((d.x * 1.29 + 113 - windPos * vx + Math.cos(this.time * 1.0 + d.phase) * 3) % vw + vw) % vw;
         const ix = Math.round(sx);
         const iy = Math.round(sy);
-        if (i % 4 === 0) {
+        if (i % 5 === 0) {
           ctx.fillRect(ix, iy, 2, 1);
-          ctx.fillRect(ix - 1, iy + 1, 2, 1);
+          ctx.fillRect(ix - windSign, iy + 1, 2, 1);
         } else if (i % 2 === 0) {
-          ctx.fillRect(ix, iy, 2, 2);
+          ctx.fillRect(ix, iy, 3, 1);
         } else {
           ctx.fillRect(ix, iy, 2, 1);
         }
       }
 
-      // Низовая позёмка (плавные белые ленты снега, стелющиеся над дорогой и тротуарами)
-      ctx.fillStyle = this.isNight ? 'rgba(208, 226, 248, 0.24)' : 'rgba(255, 255, 255, 0.36)';
+      // Быстрая низовая позёмка (снежные языки, стелющиеся над дорогой и тротуарами)
+      ctx.fillStyle = this.isNight ? 'rgba(208, 226, 248, 0.20)' : 'rgba(255, 255, 255, 0.29)';
       const groundTop = this.padY + 266;
       const groundSpan = Math.max(40, 92 + this.padBot);
-      for (let i = 0; i < 22; i++) {
-        const spd = 42 + (i % 5) * 10;
+      for (let i = 0; i < 16; i++) {
+        const spd = 72 + (i % 5) * 15;
         const len = 10 + (i % 4) * 5;
-        const gx = (((i * 97 - this.time * spd * gust) % (vw + len)) + vw + len) % (vw + len) - len;
-        const gy = groundTop + ((i * 29) % groundSpan) + Math.round(Math.sin(this.time * 2.2 + i) * 1.0);
+        const gx = (((i * 97 - windPos * spd) % (vw + len)) + vw + len) % (vw + len) - len;
+        const gy = groundTop + ((i * 29) % groundSpan) + Math.round(Math.sin(this.time * 1.4 + i) * 0.8);
         ctx.fillRect(Math.round(gx), Math.round(gy), len, 1);
       }
     } else if (this.isSnow) {
@@ -3932,6 +4002,59 @@ _drawTransitStopSign(ctx, x, baseY) {
   }
 
   _drawCar(ctx, car) {
+    const pal = car.pal || {};
+    const w = car.w;
+    const dir = car.dir;
+    const brk = car.speed < 5 ? 1 : 0;
+    const blinkOn = (car.blinker && Math.floor(this.time * 7) % 2 === 0) ? 1 : 0;
+    const isEmerg = pal.isAmbulance || pal.isFireTruck || pal.isSkSedan || pal.isSkVan;
+    const emergFlash = isEmerg
+      ? (Math.floor(this.time * (pal.isAmbulance ? 9 : 10)) % 2)
+      : 0;
+    const spin = (pal.bodyType === 'courier' && car.speed > 2) ? (Math.floor(this.time * 12) % 2) : 0;
+    const doors = (pal.isBus && car.doorsOpen && dir === 1) ? 1 : 0;
+
+    if (!car._spriteBaseKey) {
+      car._spriteBaseKey = [
+        pal.isBus ? 'bus' : (pal.isFireTruck ? 'fire' : (pal.isAmbulance ? 'amb' : (pal.isSkVan ? 'skv' : (pal.isSkSedan ? 'sks' : (pal.bodyType || 'sed'))))),
+        w,
+        pal.body || '',
+        pal.cab || '',
+        pal.stripe || '',
+        pal.isTaxi ? 'tx' : '',
+        pal.isHeavy ? 'hv' : '',
+        pal.box || '',
+        pal.jacket || '',
+        pal.helmet || '',
+        pal.brand || '',
+        pal.vehicleStyle || ''
+      ].join('|');
+    }
+    const blinkSide = blinkOn ? (car.blinker || 'r') : '';
+    const key = `c|${car._spriteBaseKey}|${dir}|${brk}|${blinkSide}|${emergFlash}|${spin}|${doors}`;
+    const padX = 14;
+    const sw = w + padX * 2;
+    const sh = 35;
+    const ax = padX + Math.round(w / 2);
+    const ay = 30;
+    const sp = this._getActorSpriteCached(key, sw, sh, ax, ay, (octx, ox, oy) => {
+      const proxy = {
+        x: ox,
+        y: oy,
+        w,
+        h: car.h,
+        dir,
+        speed: brk ? 0 : 30,
+        doorsOpen: Boolean(doors),
+        blinker: blinkOn ? (car.blinker || 'right') : null,
+        pal
+      };
+      this._renderCarPixels(octx, proxy);
+    });
+    ctx.drawImage(sp.canvas, Math.round(car.x) - sp.anchorX, Math.round(car.y) - sp.anchorY);
+  }
+
+  _renderCarPixels(ctx, car) {
     const x = Math.round(car.x - car.w / 2);
     const y = Math.round(car.y);
     const w = car.w;
@@ -4971,6 +5094,25 @@ _drawTransitStopSign(ctx, x, baseY) {
       this._drawSweeperTram(ctx, tr);
       return;
     }
+    const showOpenDoors = (tr.doorsOpen && tr.dir === 1) ? 1 : 0;
+    const key = `tram|${tr.w}|${tr.dir}|${showOpenDoors}`;
+    const sw = tr.w + 32;
+    const sh = 39;
+    const ax = 16 + Math.round(tr.w / 2);
+    const ay = 34;
+    const sp = this._getActorSpriteCached(key, sw, sh, ax, ay, (octx, ox, oy) => {
+      this._renderTramPixels(octx, {
+        x: ox,
+        y: oy,
+        w: tr.w,
+        dir: tr.dir,
+        doorsOpen: Boolean(showOpenDoors)
+      });
+    });
+    ctx.drawImage(sp.canvas, Math.round(tr.x) - sp.anchorX, Math.round(tr.y) - sp.anchorY);
+  }
+
+  _renderTramPixels(ctx, tr) {
     const x = Math.round(tr.x - tr.w / 2);
     const y = Math.round(tr.y);
     const w = tr.w;
