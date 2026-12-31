@@ -48,7 +48,8 @@ const bundleCode = coreFiles.map(f => fs.readFileSync(path.join(wwwJsDir, f), 'u
   '\nglobalThis.MpeiDesktopWallpaper = MpeiDesktopWallpaper;' +
   '\nglobalThis.MegaDriveFMAudio = MegaDriveFMAudio;' +
   '\nglobalThis.UPPER_LANE_YS = UPPER_LANE_YS;' +
-  '\nglobalThis.LOWER_LANE_YS = LOWER_LANE_YS;';
+  '\nglobalThis.LOWER_LANE_YS = LOWER_LANE_YS;' +
+  '\nglobalThis.ACTOR_SPRITE_CACHE_LIMIT = ACTOR_SPRITE_CACHE_LIMIT;';
 vm.runInContext(bundleCode, classCtx);
 assert(dupes.length === 0, 'Duplicate mixin methods found: ' + dupes.join(', '));
 console.log('   OK (0 duplicate mixin methods)');
@@ -176,5 +177,41 @@ assert(mockScene._getBadWeatherTaxiFactor() >= 0.7, 'Rain weather taxi boost sho
 mockScene.weatherType = 'blizzard';
 assert(mockScene._getBadWeatherTaxiFactor() === 1.0, 'Blizzard weather taxi boost should be 1.0');
 console.log('   OK (bad-weather taxi boost verified)');
+
+console.log('10. Checking actor sprite cache LRU eviction, capacity & env reset...');
+{
+  const limit = classCtx.ACTOR_SPRITE_CACHE_LIMIT;
+  assert(limit >= 512, 'Actor sprite cache limit too small for a full crowd, got ' + limit);
+  let created = 0;
+  classCtx.document = {
+    createElement: () => {
+      created++;
+      return { width: 0, height: 0, getContext: () => ({ imageSmoothingEnabled: false }) };
+    }
+  };
+  const cacheScene = Object.create(classCtx.MpeiDesktopWallpaper.prototype);
+  cacheScene.seasonIdx = 0;
+  cacheScene.isNight = false;
+  let draws = 0;
+  const drawSprite = () => { draws++; };
+  const first = cacheScene._getActorSpriteCached('k0', 17, 22, 8, 20, drawSprite);
+  for (let i = 1; i < limit; i++) cacheScene._getActorSpriteCached('k' + i, 17, 22, 8, 20, drawSprite);
+  assert(cacheScene._actorCache.size === limit, 'Actor cache should fill up to ' + limit + ' entries');
+  assert(created === limit && draws === limit, 'Cold fill must create exactly ' + limit + ' sprites');
+  // Hit on the oldest key must refresh it (LRU), so the next eviction removes k1, not k0.
+  assert(cacheScene._getActorSpriteCached('k0', 17, 22, 8, 20, drawSprite) === first, 'Hit must return the cached entry');
+  cacheScene._getActorSpriteCached('k' + limit, 17, 22, 8, 20, drawSprite);
+  assert(cacheScene._actorCache.has('k0'), 'Recently used k0 must survive eviction');
+  assert(!cacheScene._actorCache.has('k1'), 'Least recently used k1 must be evicted first');
+  assert(cacheScene._actorCache.size === limit, 'Actor cache size must stay at the limit');
+  assert(cacheScene._actorCacheHits === 1 && cacheScene._actorCacheMisses === limit + 1 && cacheScene._actorCacheEvictions === 1, 'Actor cache counters mismatch');
+  assert(created === limit + 1 && draws === limit + 1, 'Only one new sprite may be drawn after eviction');
+  // Season/night switch must reset the cache and counters.
+  cacheScene.isNight = true;
+  cacheScene._getActorSpriteCached('k0', 17, 22, 8, 20, drawSprite);
+  assert(cacheScene._actorCache.size === 1 && cacheScene._actorCacheMisses === 1 && cacheScene._actorCacheHits === 0 && cacheScene._actorCacheEvictions === 0, 'Env switch must reset the actor cache');
+  classCtx.document = undefined;
+}
+console.log('   OK (actor cache: ' + classCtx.ACTOR_SPRITE_CACHE_LIMIT + ' slots, LRU refresh, counters, env reset)');
 
 console.log('\nALL_TESTS_PASSED');

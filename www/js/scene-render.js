@@ -1,6 +1,9 @@
 'use strict';
 
 /* Отрисовка панорамы МЭИ, фасада, освещения, погоды, машин и трамваев */
+// Потолок кеша спрайтов актёров (пешеходы, машины, трамваи). Рабочий набор при полной
+// толпе — сотни спрайтов, поэтому 240 записей приводили к постоянному пересозданию канвасов.
+const ACTOR_SPRITE_CACHE_LIMIT = 1024;
 extendClass(MpeiDesktopWallpaper, class {
 /* ===================================================================
      ОТРИСОВКА ПАНОРАМЫ 640x360
@@ -142,22 +145,32 @@ extendClass(MpeiDesktopWallpaper, class {
     if (this._actorCacheEnv !== envKey) {
       this._actorCache = new Map();
       this._actorCacheEnv = envKey;
+      this._actorCacheHits = 0;
+      this._actorCacheMisses = 0;
+      this._actorCacheEvictions = 0;
     }
     let entry = this._actorCache.get(key);
-    if (!entry) {
-      if (this._actorCache.size >= 240) {
-        const oldestKey = this._actorCache.keys().next().value;
-        this._actorCache.delete(oldestKey);
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const octx = canvas.getContext('2d');
-      octx.imageSmoothingEnabled = false;
-      drawFn(octx, anchorX, anchorY);
-      entry = { canvas, anchorX, anchorY };
+    if (entry) {
+      // LRU: недавно использованный спрайт переносим в конец очереди вытеснения
+      this._actorCache.delete(key);
       this._actorCache.set(key, entry);
+      this._actorCacheHits++;
+      return entry;
     }
+    while (this._actorCache.size >= ACTOR_SPRITE_CACHE_LIMIT) {
+      const oldestKey = this._actorCache.keys().next().value;
+      this._actorCache.delete(oldestKey);
+      this._actorCacheEvictions++;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const octx = canvas.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+    drawFn(octx, anchorX, anchorY);
+    entry = { canvas, anchorX, anchorY };
+    this._actorCache.set(key, entry);
+    this._actorCacheMisses++;
     return entry;
   }
 
